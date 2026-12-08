@@ -1,5 +1,5 @@
 <resources>
-    <string name="fg_notification_channel_name">Servizio NetBird</string>
+    <string name="fg_notification_channel_name">Servizio Cloink</string>
     <string name="fg_notification_connected">Connesso</string>
     <string name="fg_notification_connecting">Connessione…</string>
     <string name="fg_notification_disconnected">Disconnesso</string>
@@ -7,9 +7,9 @@
     <string name="fg_notification_needs_login">Accesso richiesto</string>
     <string name="fg_notification_error">Errore</string>
     <string name="session_notification_channel_name">Scadenza sessione</string>
-    <string name="session_notification_expiring_title">La sessione NetBird sta scadendo</string>
+    <string name="session_notification_expiring_title">La sessione Cloink sta scadendo</string>
     <string name="session_notification_expiring_text">La tua sessione scade tra circa %1$d minuti. Apri l\'app per estenderla.</string>
-    <string name="session_notification_expired_title">Sessione NetBird scaduta</string>
+    <string name="session_notification_expired_title">Sessione Cloink scaduta</string>
     <string name="session_notification_expired_text">La tua sessione è scaduta. Apri l\'app per accedere di nuovo.</string>
     <string name="session_notification_extend">Estendi sessione</string>
 

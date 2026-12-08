@@ -8,6 +8,7 @@ import android.util.Log;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -502,12 +503,42 @@ class EngineRunner {
     }
 
     public String debugBundle(boolean anonymize, String anonymizeLevel) throws Exception {
+        if (!BuildConfig.CLOINK_DEBUG_UPLOAD_URL.isEmpty()) {
+            return debugBundleViaConfiguredUpload(anonymize, anonymizeLevel);
+        }
         try {
             return goClient.debugBundle(activePlatformFiles(), anonymize, anonymizeLevel);
         } catch (Exception e) {
             Log.e(LOGTAG, "goClient error", e);
             throw e;
         }
+    }
+
+    /**
+     * Generates the bundle without uploading it, then sends it to the upload
+     * service the build configured instead of the one derived from the active
+     * profile.
+     */
+    private String debugBundleViaConfiguredUpload(boolean anonymize, String anonymizeLevel) throws Exception {
+        String path = goClient.debugBundleFile(activePlatformFiles(), anonymize, anonymizeLevel);
+        try {
+            return DebugBundleUploader.upload(
+                    BuildConfig.CLOINK_DEBUG_UPLOAD_URL, activeManagementUrl(), path);
+        } finally {
+            File bundle = new File(path);
+            if (bundle.isFile() && !bundle.delete()) {
+                Log.w(LOGTAG, "could not remove uploaded debug bundle " + path);
+            }
+        }
+    }
+
+    private String activeManagementUrl() throws Exception {
+        String configPath = profileManager.getActiveConfigPath();
+        String url = MDMBridge.openPreferences(context, configPath).getManagementURL();
+        if (url == null || url.trim().isEmpty()) {
+            return Preferences.defaultServer();
+        }
+        return url;
     }
 
     /**

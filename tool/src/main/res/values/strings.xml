@@ -1,11 +1,11 @@
 <resources>
-    <string name="service_name">NetBird</string>
-    <string name="fg_notification_channel_name">NetBird service</string>
+    <string name="service_name">Cloink</string>
+    <string name="fg_notification_channel_name">Cloink service</string>
     <string name="fg_notification_connected">Connected</string>
     <string name="session_notification_channel_name">Session expiry</string>
-    <string name="session_notification_expiring_title">NetBird session expiring</string>
+    <string name="session_notification_expiring_title">Cloink session expiring</string>
     <string name="session_notification_expiring_text">Your login session expires in about %1$d minutes. Open the app to extend it.</string>
-    <string name="session_notification_expired_title">NetBird session expired</string>
+    <string name="session_notification_expired_title">Cloink session expired</string>
     <string name="session_notification_expired_text">Your login session has expired. Open the app to sign in again.</string>
     <string name="session_notification_extend">Extend session</string>
     <string name="fg_notification_connecting">Connecting…</string>

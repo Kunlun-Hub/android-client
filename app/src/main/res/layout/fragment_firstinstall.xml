@@ -43,7 +43,7 @@
                 android:adjustViewBounds="true"
                 android:contentDescription="@string/fragment_firstinstall_desc_logo"
                 android:scaleType="fitCenter"
-                android:src="@drawable/nb_logo_full" />
+                android:src="@drawable/cloink_logo_full" />
 
             <TextView
                 android:id="@+id/txt_setup_description"

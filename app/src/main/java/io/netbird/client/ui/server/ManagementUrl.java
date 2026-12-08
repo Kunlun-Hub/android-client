@@ -11,6 +11,8 @@ import java.net.URL;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import io.netbird.client.BuildConfig;
+
 /**
  * Management-URL helpers shared by the profile editor and the first-run screen,
  * mirroring the desktop's useManagementUrl hook.
@@ -19,13 +21,14 @@ public final class ManagementUrl {
 
     private static final String LOGTAG = "ManagementUrl";
 
-    /** Management URL of NetBird's hosted service. */
-    public static final String CLOUD = "https://api.netbird.io:443";
+    /** Management URL of the deployment this build ships for. */
+    public static final String CLOUD = BuildConfig.CLOINK_SERVER_URL;
 
-    // The Go core rewrites the legacy endpoint, but existing configs may still
-    // carry it; both must read as "Cloud" so an old profile is not mistaken for
-    // a self-hosted one.
+    // Legacy endpoints the Go core migrates to the configured default. Keeping
+    // them mapped to Cloud means an old profile is not mistaken for a
+    // self-hosted one.
     private static final String LEGACY_CLOUD = "https://api.wiretrustee.com:443";
+    private static final String LEGACY_NETBIRD_CLOUD = "https://api.netbird.io:443";
 
     // Same syntactic check as the desktop UI: host is a domain, localhost or
     // IPv4, with optional scheme, port, path, query and fragment. A bracketed
@@ -49,7 +52,18 @@ public final class ManagementUrl {
             return true;
         }
         String trimmed = url.trim();
-        return CLOUD.equals(trimmed) || LEGACY_CLOUD.equals(trimmed);
+        return sameServer(trimmed, CLOUD)
+                || sameServer(trimmed, LEGACY_CLOUD)
+                || sameServer(trimmed, LEGACY_NETBIRD_CLOUD);
+    }
+
+    /** Compares hosts while ignoring the optional default https port. */
+    private static boolean sameServer(String left, String right) {
+        return withoutDefaultPort(left).equalsIgnoreCase(withoutDefaultPort(right));
+    }
+
+    private static String withoutDefaultPort(String url) {
+        return url.replaceFirst(":443(?=/|$)", "");
     }
 
     /**

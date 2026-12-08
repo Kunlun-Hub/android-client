@@ -59,7 +59,7 @@ import static org.junit.Assert.fail;
 final class LoginFlow {
 
     private static final String TAG = "NBLoginFlow";
-    static final String PACKAGE = "io.netbird.client";
+    static final String PACKAGE = io.netbird.client.BuildConfig.APPLICATION_ID;
     private static final String DEFAULT_PROFILE = "default";
 
     private static final long UI_TIMEOUT_MS = 5_000;

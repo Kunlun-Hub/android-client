@@ -167,6 +167,21 @@ cd netbird
 version=$(get_version "${1:-}")
 echo "Using version: $version"
 
+# Cloink builds are packaged per deployment. The defaults match the
+# application sources, and each value can be overridden with the environment
+# variables below (the same names the Gradle build exposes as BuildConfig
+# fields) so the Go library and the Java layer agree.
+cloink_application_id="${CLOINK_APPLICATION_ID:-${NETBIRD_APPLICATION_ID:-io.cloink.client}}"
+cloink_server_url="${CLOINK_SERVER_URL:-}"
+cloink_release_api_url="${CLOINK_RELEASE_API_URL:-}"
+echo "Application ID: $cloink_application_id"
+if [ -n "$cloink_server_url" ]; then
+  echo "Management URL: $cloink_server_url"
+fi
+if [ -n "$cloink_release_api_url" ]; then
+  echo "Release API URL: $cloink_release_api_url"
+fi
+
 ensure_ndk
 
 # gomobile bind builds in a temporary module that lacks the toolchain directive
@@ -178,11 +193,22 @@ ensure_gomobile_tools
 
 # -androidapi must match minSdkVersion in build.gradle.kts. Without it gomobile
 # defaults to API 16, which only NDK r23 and older still accept.
+ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0"
+ldflags="$ldflags -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/$cloink_application_id/cache/wireguard"
+ldflags="$ldflags -X github.com/netbirdio/netbird/version.version=$version"
+if [ -n "$cloink_server_url" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/client/internal/profilemanager.DefaultManagementURL=$cloink_server_url"
+  ldflags="$ldflags -X github.com/netbirdio/netbird/client/internal/profilemanager.DefaultAdminURL=$cloink_server_url"
+fi
+if [ -n "$cloink_release_api_url" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/version.DefaultReleaseAPIURL=$cloink_release_api_url"
+fi
+
 CGO_ENABLED=0 gomobile bind \
   -androidapi 26 \
   -o "$app_path/gomobile/netbird.aar" \
   -javapkg=io.netbird.gomobile \
-  -ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0 -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/io.netbird.client/cache/wireguard -X github.com/netbirdio/netbird/version.version=$version" \
+  -ldflags="$ldflags" \
   "$(pwd)/client/android"
 
 cd - > /dev/null

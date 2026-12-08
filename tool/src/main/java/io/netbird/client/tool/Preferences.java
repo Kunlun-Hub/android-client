@@ -55,6 +55,6 @@ public class Preferences {
     }
 
     public static String defaultServer() {
-        return "https://api.netbird.io";
+        return BuildConfig.CLOINK_SERVER_URL;
     }
 }

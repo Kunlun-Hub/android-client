@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
+    <string name="app_name">Cloink</string>
+    <string name="quick_settings_tile_label">Cloink</string>
 
     <string name="menu_advanced">Avanzado</string>
     <string name="menu_about">Acerca de</string>
@@ -31,21 +31,21 @@
     <string name="main_status_connected">Conectado</string>
     <string name="main_status_disconnecting">Desconectando…</string>
     <string name="main_desc_connect">conectar/desconectar</string>
-    <string name="main_desc_logo">Logotipo de NetBird</string>
+    <string name="main_desc_logo">Logotipo de Cloink</string>
     <string name="main_desc_copy">Copiar al portapapeles</string>
     <string name="main_copied">Copiado</string>
     <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">Continuar</string>
-    <string name="firstinstall_setup_description">Toque Continuar para NetBird Cloud, o elija Autoalojado para su propio servidor</string>
-    <string name="fragment_firstinstall_desc_logo">Logotipo de NetBird</string>
+    <string name="firstinstall_setup_description">Toque Continuar para Cloink Cloud, o elija Autoalojado para su propio servidor</string>
+    <string name="fragment_firstinstall_desc_logo">Logotipo de Cloink</string>
     <string name="fragment_firstinstall_androidtv_beta">La compatibilidad con Android TV está actualmente en beta. Es posible que algunas funciones no funcionen como se espera.</string>
 
 
     <string name="about_version">Versión:&#160;</string>
     <string name="about_license"><u>Acuerdo de licencia</u></string>
     <string name="about_privacy_poliy"><u>Política de privacidad</u></string>
-    <string name="about_rights">© 2026 NetBird. Todos los derechos reservados.</string>
+    <string name="about_rights">© 2026 Cloink. Todos los derechos reservados.</string>
 
     <string name="zero_peers_no_machines">Parece que no hay máquinas a las que pueda conectarse…</string>
     <string name="zero_peers_btn_learn_why">Descubra por qué</string>
@@ -72,8 +72,8 @@
     <string name="peer_detail_refresh">Actualizar</string>
     <string name="peer_detail_copy">Copiar</string>
     <string name="peer_detail_copied">Copiado al portapapeles</string>
-    <string name="peer_detail_netbird_ip">IP de NetBird</string>
-    <string name="peer_detail_netbird_ipv6">IPv6 de NetBird</string>
+    <string name="peer_detail_netbird_ip">IP de Cloink</string>
+    <string name="peer_detail_netbird_ipv6">IPv6 de Cloink</string>
     <string name="peer_detail_connection">Conexión</string>
     <string name="peer_detail_connection_relayed">Retransmitida</string>
     <string name="peer_detail_connection_p2p">P2P</string>
@@ -138,9 +138,9 @@
     <string name="advanced_disable_server_routes">Deshabilitar rutas de servidor</string>
     <string name="advanced_disable_server_routes_desc">Impide que este dispositivo actúe como enrutador para las rutas de servidor recibidas del servicio de gestión</string>
     <string name="advanced_disable_dns">Deshabilitar DNS</string>
-    <string name="advanced_disable_dns_desc">Deshabilita la configuración de DNS de NetBird en este dispositivo</string>
+    <string name="advanced_disable_dns_desc">Deshabilita la configuración de DNS de Cloink en este dispositivo</string>
     <string name="advanced_disable_firewall">Deshabilitar el cortafuegos</string>
-    <string name="advanced_disable_firewall_desc">Deshabilita el cortafuegos de NetBird</string>
+    <string name="advanced_disable_firewall_desc">Deshabilita el cortafuegos de Cloink</string>
     <string name="advanced_disable_ipv6">Deshabilitar IPv6</string>
     <string name="advanced_disable_ipv6_desc">Deshabilita el direccionamiento IPv6 superpuesto en la interfaz del túnel</string>
     <string name="advanced_allow_ssh">Habilitar SSH</string>
@@ -151,11 +151,11 @@
     <string name="advanced_block_inbound_desc">Bloquea todas las conexiones entrantes a este dispositivo y a las redes enrutadas. Esto anula cualquier política recibida del servicio de gestión</string>
 
 
-    <string name="desc_logo">Logotipo de NetBird</string>
+    <string name="desc_logo">Logotipo de Cloink</string>
     <string name="desc_exclamation_mark">signo de exclamación</string>
     <string name="desc_peers_empty">caja vacía</string>
 
-    <string name="dialog_always_on_desc"><![CDATA[Tiene una aplicación de VPN con la opción «Siempre activada» habilitada. Para habilitar la aplicación NetBird, primero vaya a los <b>ajustes de Redes e Internet</b> → <b>Avanzado</b> → revise el <b>icono de engranaje</b> de todas las aplicaciones listadas en esta página. Desactive «Siempre activada» para las aplicaciones que no sean NetBird.]]></string>
+    <string name="dialog_always_on_desc"><![CDATA[Tiene una aplicación de VPN con la opción «Siempre activada» habilitada. Para habilitar la aplicación Cloink, primero vaya a los <b>ajustes de Redes e Internet</b> → <b>Avanzado</b> → revise el <b>icono de engranaje</b> de todas las aplicaciones listadas en esta página. Desactive «Siempre activada» para las aplicaciones que no sean Cloink.]]></string>
 
     <string name="theme_picker_selected">Seleccionado</string>
     <string name="theme_picker_announce">Tema %1$s seleccionado</string>
@@ -184,10 +184,10 @@
     <string name="profiles_dialog_name_label">Nombre del perfil</string>
     <string name="profiles_dialog_name_help">Asigne un nombre fácil de identificar a su perfil.</string>
     <string name="profiles_dialog_server_label">Servidor de gestión</string>
-    <string name="profiles_dialog_server_help">Use NetBird Cloud o su propio servidor.</string>
+    <string name="profiles_dialog_server_help">Use Cloink Cloud o su propio servidor.</string>
     <string name="profiles_dialog_server_cloud">Cloud</string>
     <string name="profiles_dialog_server_self_hosted">Autoalojado</string>
-    <string name="profiles_dialog_url_invalid">Introduzca una URL válida, p. ej., https://netbird.selfhosted.com:443</string>
+    <string name="profiles_dialog_url_invalid">Introduzca una URL válida, p. ej., https://vpn.example.com:443</string>
     <string name="profiles_dialog_url_unreachable">No se pudo contactar con este servidor. Compruebe la URL o añada el perfil de todos modos si está seguro de que es correcta.</string>
     <string name="profiles_dialog_checking">Comprobando…</string>
     <string name="profiles_rename">Editar perfil</string>
@@ -275,7 +275,7 @@
     <string name="ssh_session_duplicate">Duplicar sesión</string>
     <string name="ssh_session_edit">Editar sesión</string>
     <string name="ssh_session_edit_gone">Esa sesión ya no está abierta</string>
-    <string name="ssh_netbird_not_running">NetBird no se está ejecutando</string>
+    <string name="ssh_netbird_not_running">Cloink no se está ejecutando</string>
     <string name="ssh_status_connecting">Conectando a %1$s …</string>
     <string name="ssh_status_session_closed">Sesión cerrada</string>
     <string name="ssh_status_session_closed_reason">Sesión cerrada: %1$s</string>
@@ -327,5 +327,5 @@
     <string name="mdm_managed_setting">Esta configuración está gestionada por su organización y no se puede cambiar.</string>
     <string name="mdm_managed_setting_keys">Esta configuración está gestionada por su organización y no se puede cambiar. (%s)</string>
     <string name="mdm_routes_managed">Las rutas de red están gestionadas por su organización</string>
-    <string name="mdm_policy_applied">La configuración de NetBird se actualizó según su política de TI.</string>
+    <string name="mdm_policy_applied">La configuración de Cloink se actualizó según su política de TI.</string>
 </resources>

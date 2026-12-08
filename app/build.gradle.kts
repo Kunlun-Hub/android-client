@@ -17,6 +17,22 @@ fun getPropertyOrEnv(propertyName: String, envName: String = propertyName): Stri
     }
 }
 
+fun getConfigValue(propertyName: String, default: String): String =
+    getPropertyOrEnv(propertyName)?.takeIf { it.isNotBlank() } ?: default
+
+// Cloink build configuration. The same application source is packaged for
+// several deployments, so every endpoint and the application ID are supplied
+// at build time instead of being compiled into the Java code.
+val cloinkApplicationId = getPropertyOrEnv("CLOINK_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+    ?: getPropertyOrEnv("NETBIRD_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+    ?: "io.cloink.client"
+val cloinkServerUrl = getConfigValue("CLOINK_SERVER_URL", "https://cloink.4w.ink")
+val cloinkReleaseApiUrl = getConfigValue(
+    "CLOINK_RELEASE_API_URL",
+    "https://one.4w.ink/api/version-releases/public"
+)
+val cloinkDebugUploadUrl = getConfigValue("CLOINK_DEBUG_UPLOAD_URL", "")
+
 android {
     signingConfigs {
         create("release") {
@@ -38,11 +54,16 @@ android {
     compileSdk = rootProject.extra["compileSdkVersion"] as Int
 
     defaultConfig {
-        applicationId = getPropertyOrEnv("NETBIRD_APPLICATION_ID")?.takeIf { it.isNotBlank() } ?: "io.netbird.client"
+        applicationId = cloinkApplicationId
         minSdk = rootProject.extra["minSdkVersion"] as Int
         targetSdk = rootProject.extra["targetSdkVersion"] as Int
         versionCode = rootProject.extra["appVersionCode"] as Int
         versionName = rootProject.extra["appVersionName"] as String
+
+        buildConfigField("String", "CLOINK_APPLICATION_ID", "\"$cloinkApplicationId\"")
+        buildConfigField("String", "CLOINK_SERVER_URL", "\"$cloinkServerUrl\"")
+        buildConfigField("String", "CLOINK_RELEASE_API_URL", "\"$cloinkReleaseApiUrl\"")
+        buildConfigField("String", "CLOINK_DEBUG_UPLOAD_URL", "\"$cloinkDebugUploadUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["timeout_msec"] = "3600000"
@@ -65,6 +86,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

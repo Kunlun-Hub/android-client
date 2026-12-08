@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       application_id:
-        description: 'Application ID to build under, e.g. io.netbird.client.private for a private Managed Google Play app. Leave empty for io.netbird.client.'
+        description: 'Application ID to build under, e.g. io.cloink.client.private for a private Managed Google Play app. Leave empty for io.cloink.client.'
         required: false
         default: ''
 
@@ -73,13 +73,18 @@ jobs:
           echo "Run number: ${{ github.run_number }} -> version_code=$version_code"
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
-      # google-services.json only registers io.netbird.client; any other
-      # application ID would fail the Google Services plugin, so those builds
-      # go without Firebase.
+      # Firebase is optional for Cloink builds. The file only enables the
+      # Google Services plugin when it exists, so an absent or empty secret
+      # leaves Crashlytics/Analytics out instead of failing the build for a
+      # package the bundled configuration does not register.
       - name: Write google-services.json
         if: ${{ !inputs.application_id }}
+        env:
+          GOOGLE_JSON: ${{ secrets.CLOINK_GOOGLE_JSON }}
         run: |
-          echo "${{ secrets.GOOGLE_JSON }}" | base64 -d > app/google-services.json
+          if [ -n "$GOOGLE_JSON" ]; then
+            echo "$GOOGLE_JSON" | base64 -d > app/google-services.json
+          fi
 
       - name: Write keystore file
         run: |

@@ -386,6 +386,8 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         }
 
         handleSessionIntent(getIntent());
+
+        UpdateChecker.check(this);
     }
 
     @Override
@@ -482,6 +484,8 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         listenForMDMPolicy();
         MDMBridge.refresh(this);
         rebuildIfMDMPolicyChanged();
+
+        UpdateChecker.onResume(this);
     }
 
     /**

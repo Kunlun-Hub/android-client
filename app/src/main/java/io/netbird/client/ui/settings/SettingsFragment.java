@@ -20,6 +20,7 @@ import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentSettingsBinding;
 import io.netbird.client.tool.MDMBridge;
 import io.netbird.client.tool.MDMRestrictions;
+import io.netbird.client.BuildConfig;
 import io.netbird.client.tool.Profile;
 import io.netbird.client.tool.ProfileManagerWrapper;
 import io.netbird.client.ui.DialogFragments;
@@ -29,7 +30,7 @@ import io.netbird.client.ui.profile.ProfileEditorDialog;
 public class SettingsFragment extends Fragment {
 
     private static final String LOGTAG = "NBSettingsFragment";
-    private static final String DOCS_URL = "https://docs.netbird.io";
+    private static final String DOCS_URL = BuildConfig.CLOINK_SERVER_URL;
 
     private FragmentSettingsBinding binding;
 

@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
+    <string name="app_name">Cloink</string>
+    <string name="quick_settings_tile_label">Cloink</string>
 
     <string name="menu_advanced">詳細設定</string>
     <string name="menu_about">情報</string>
@@ -31,21 +31,21 @@
     <string name="main_status_connected">接続済み</string>
     <string name="main_status_disconnecting">切断中…</string>
     <string name="main_desc_connect">接続/切断</string>
-    <string name="main_desc_logo">NetBird ロゴ</string>
+    <string name="main_desc_logo">Cloink ロゴ</string>
     <string name="main_desc_copy">クリップボードにコピー</string>
     <string name="main_copied">コピーしました</string>
     <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">続ける</string>
-    <string name="firstinstall_setup_description">NetBird Cloud を使うには「続ける」をタップし、独自のサーバーを使うには「セルフホスト」を選択してください</string>
-    <string name="fragment_firstinstall_desc_logo">NetBird ロゴ</string>
+    <string name="firstinstall_setup_description">Cloink Cloud を使うには「続ける」をタップし、独自のサーバーを使うには「セルフホスト」を選択してください</string>
+    <string name="fragment_firstinstall_desc_logo">Cloink ロゴ</string>
     <string name="fragment_firstinstall_androidtv_beta">Android TV のサポートは現在ベータ版です。一部の機能は期待どおりに動作しない場合があります。</string>
 
 
     <string name="about_version">バージョン:&#160;</string>
     <string name="about_license"><u>ライセンス契約</u></string>
     <string name="about_privacy_poliy"><u>プライバシーポリシー</u></string>
-    <string name="about_rights">© 2026 NetBird. All Rights Reserved.</string>
+    <string name="about_rights">© 2026 Cloink. All Rights Reserved.</string>
 
     <string name="zero_peers_no_machines">接続できるマシンがないようです…</string>
     <string name="zero_peers_btn_learn_why">理由を確認</string>
@@ -72,8 +72,8 @@
     <string name="peer_detail_refresh">更新</string>
     <string name="peer_detail_copy">コピー</string>
     <string name="peer_detail_copied">クリップボードにコピーしました</string>
-    <string name="peer_detail_netbird_ip">NetBird IP</string>
-    <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
+    <string name="peer_detail_netbird_ip">Cloink IP</string>
+    <string name="peer_detail_netbird_ipv6">Cloink IPv6</string>
     <string name="peer_detail_connection">接続</string>
     <string name="peer_detail_connection_relayed">リレー経由</string>
     <string name="peer_detail_connection_p2p">P2P</string>
@@ -138,9 +138,9 @@
     <string name="advanced_disable_server_routes">サーバールートを無効にする</string>
     <string name="advanced_disable_server_routes_desc">管理サービスから受信したサーバールートのルーターとしてこのデバイスが動作しないようにします</string>
     <string name="advanced_disable_dns">DNSを無効にする</string>
-    <string name="advanced_disable_dns_desc">このデバイスで NetBird の DNS 設定を無効にします</string>
+    <string name="advanced_disable_dns_desc">このデバイスで Cloink の DNS 設定を無効にします</string>
     <string name="advanced_disable_firewall">ファイアウォールを無効にする</string>
-    <string name="advanced_disable_firewall_desc">NetBird のファイアウォールを無効にします</string>
+    <string name="advanced_disable_firewall_desc">Cloink のファイアウォールを無効にします</string>
     <string name="advanced_disable_ipv6">IPv6を無効にする</string>
     <string name="advanced_disable_ipv6_desc">トンネルインターフェースでの IPv6 オーバーレイアドレッシングを無効にします</string>
     <string name="advanced_allow_ssh">SSHを有効にする</string>
@@ -151,11 +151,11 @@
     <string name="advanced_block_inbound_desc">このデバイスおよびルーティングされたネットワークへのすべての受信接続をブロックします。管理サービスから受信したポリシーより優先されます</string>
 
 
-    <string name="desc_logo">NetBird ロゴ</string>
+    <string name="desc_logo">Cloink ロゴ</string>
     <string name="desc_exclamation_mark">感嘆符</string>
     <string name="desc_peers_empty">空の箱</string>
 
-    <string name="dialog_always_on_desc"><![CDATA[「常時接続 VPN」が有効になっている VPN アプリがあります。NetBird アプリを有効にするには、まず<b>「ネットワークとインターネット」設定</b> → <b>「詳細設定」</b> → このページに表示されているすべてのアプリの<b>歯車アイコン</b>を確認してください。NetBird 以外のアプリの「常時接続 VPN」を無効にしてください。]]></string>
+    <string name="dialog_always_on_desc"><![CDATA[「常時接続 VPN」が有効になっている VPN アプリがあります。Cloink アプリを有効にするには、まず<b>「ネットワークとインターネット」設定</b> → <b>「詳細設定」</b> → このページに表示されているすべてのアプリの<b>歯車アイコン</b>を確認してください。Cloink 以外のアプリの「常時接続 VPN」を無効にしてください。]]></string>
 
     <string name="theme_picker_selected">選択済み</string>
     <string name="theme_picker_announce">%1$s テーマを選択しました</string>
@@ -184,10 +184,10 @@
     <string name="profiles_dialog_name_label">プロファイル名</string>
     <string name="profiles_dialog_name_help">分かりやすいプロファイル名を設定してください。</string>
     <string name="profiles_dialog_server_label">管理サーバー</string>
-    <string name="profiles_dialog_server_help">NetBird Cloud または独自のサーバーを使用します。</string>
+    <string name="profiles_dialog_server_help">Cloink Cloud または独自のサーバーを使用します。</string>
     <string name="profiles_dialog_server_cloud">クラウド</string>
     <string name="profiles_dialog_server_self_hosted">セルフホスト</string>
-    <string name="profiles_dialog_url_invalid">有効なURLを入力してください（例: https://netbird.selfhosted.com:443）</string>
+    <string name="profiles_dialog_url_invalid">有効なURLを入力してください（例: https://vpn.example.com:443）</string>
     <string name="profiles_dialog_url_unreachable">このサーバーに到達できませんでした。URLを確認するか、正しいことが確実な場合はそのままプロファイルを追加してください。</string>
     <string name="profiles_dialog_checking">確認中…</string>
     <string name="profiles_rename">プロファイルを編集</string>
@@ -273,7 +273,7 @@
     <string name="ssh_session_duplicate">セッションを複製</string>
     <string name="ssh_session_edit">セッションを編集</string>
     <string name="ssh_session_edit_gone">そのセッションはすでに開いていません</string>
-    <string name="ssh_netbird_not_running">NetBird が実行されていません</string>
+    <string name="ssh_netbird_not_running">Cloink が実行されていません</string>
     <string name="ssh_status_connecting">%1$s に接続中 …</string>
     <string name="ssh_status_session_closed">セッションを終了しました</string>
     <string name="ssh_status_session_closed_reason">セッションを終了しました: %1$s</string>
@@ -325,5 +325,5 @@
     <string name="mdm_managed_setting">この設定は組織によって管理されているため、変更できません。</string>
     <string name="mdm_managed_setting_keys">この設定は組織によって管理されているため、変更できません。(%s)</string>
     <string name="mdm_routes_managed">ネットワークルートは組織によって管理されています</string>
-    <string name="mdm_policy_applied">NetBird の設定が IT ポリシーによって更新されました。</string>
+    <string name="mdm_policy_applied">Cloink の設定が IT ポリシーによって更新されました。</string>
 </resources>

@@ -8,6 +8,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
 
+import io.netbird.client.BuildConfig;
 import io.netbird.client.R;
 import io.netbird.client.databinding.LayoutZeroPeerBinding;
 
@@ -16,7 +17,7 @@ class ZeroPeerView {
 
     public static void setupLearnWhyClick(LayoutZeroPeerBinding binding, Context context) {
         binding.btnLearnWhy.setOnClickListener(v -> {
-            String url = "https://docs.netbird.io/how-to/manage-network-access";
+            String url = BuildConfig.CLOINK_SERVER_URL;
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             try {
                 context.startActivity(intent);
