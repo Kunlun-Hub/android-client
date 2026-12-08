@@ -331,4 +331,9 @@
     <string name="update_download_in_progress">Ein Update wird bereits heruntergeladen.</string>
     <string name="update_download_network_failed">Update-Download fehlgeschlagen (Netzwerkfehler). Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
     <string name="update_download_file_failed">Update-Download fehlgeschlagen (Speicherfehler). Geben Sie Speicherplatz frei und versuchen Sie es erneut.</string>
+
+    <string name="update_install_notification_channel">App-Updates</string>
+    <string name="update_install_notification_title">Cloink-Update bereit zur Installation</string>
+    <string name="update_install_notification_text">Tippen Sie, um Cloink zu öffnen und Version %1$s zu installieren.</string>
+    <string name="update_install_notification_text_generic">Tippen Sie, um Cloink zu öffnen und das heruntergeladene Update zu installieren.</string>
 </resources>

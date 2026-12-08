@@ -328,4 +328,9 @@
     <string name="update_download_in_progress">Már folyamatban van egy frissítés letöltése.</string>
     <string name="update_download_network_failed">A frissítés letöltése sikertelen (hálózati hiba). Ellenőrizze a kapcsolatot, és próbálja újra.</string>
     <string name="update_download_file_failed">A frissítés letöltése sikertelen (tárolási hiba). Szabadítson fel helyet, és próbálja újra.</string>
+
+    <string name="update_install_notification_channel">Alkalmazásfrissítések</string>
+    <string name="update_install_notification_title">A Cloink frissítés telepítésre kész</string>
+    <string name="update_install_notification_text">Koppintson a Cloink megnyitásához és a(z) %1$s verzió telepítéséhez.</string>
+    <string name="update_install_notification_text_generic">Koppintson a Cloink megnyitásához és a letöltött frissítés telepítéséhez.</string>
 </resources>

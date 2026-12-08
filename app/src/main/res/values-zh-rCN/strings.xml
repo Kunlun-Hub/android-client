@@ -335,4 +335,8 @@
     <string name="update_checking">正在检查更新…</string>
     <string name="update_check_failed">检查更新失败，请重试。</string>
     <string name="update_action">更新</string>
+    <string name="update_install_notification_channel">应用更新</string>
+    <string name="update_install_notification_title">Cloink 更新已准备好安装</string>
+    <string name="update_install_notification_text">点按打开 Cloink 并安装版本 %1$s。</string>
+    <string name="update_install_notification_text_generic">点按打开 Cloink 并安装已下载的更新。</string>
 </resources>

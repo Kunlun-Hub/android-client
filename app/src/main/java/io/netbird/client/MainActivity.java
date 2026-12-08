@@ -1,5 +1,6 @@
 package io.netbird.client;
 
+import android.Manifest;
 import android.animation.StateListAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -7,11 +8,14 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -125,6 +129,9 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     private static final String STATE_AUTH_REDIRECT_ATTEMPTS = "authRedirectDeliveryAttempts";
     private static final String AUTH_DIAGNOSTICS_PREFS = "auth_callback_diagnostics";
     private static final String AUTH_DIAGNOSTICS_STATUS = "status";
+    private static final String PERMISSIONS_PREFS = "cloink_permissions";
+    private static final String KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked";
+    private static final int REQUEST_NOTIFICATIONS = 4100;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable authRedirectRetry = this::deliverPendingAuthRedirect;
 
@@ -601,7 +608,30 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         MDMBridge.refresh(this);
         rebuildIfMDMPolicyChanged();
 
+        requestNotificationPermissionOnce();
         UpdateChecker.onResume(this);
+    }
+
+    /**
+     * Asks for POST_NOTIFICATIONS once, on Android 13+. Denying it only hides
+     * the session and update notifications: the foreground service still
+     * starts and its notification remains visible in the FGS task manager, so
+     * nothing about the tunnel depends on this permission.
+     */
+    private void requestNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        SharedPreferences prefs = getSharedPreferences(PERMISSIONS_PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)) {
+            return;
+        }
+        prefs.edit().putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
     }
 
     /**

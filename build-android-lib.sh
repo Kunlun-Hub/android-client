@@ -219,7 +219,7 @@ ensure_gomobile_tools
 
 # -androidapi must match minSdkVersion in build.gradle.kts. Without it gomobile
 # defaults to API 16, which only NDK r23 and older still accept.
-ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0"
+ldflags="-linkmode=external \"-extldflags=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384\" -checklinkname=0"
 ldflags="$ldflags -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/$cloink_application_id/cache/wireguard"
 ldflags="$ldflags -X github.com/netbirdio/netbird/version.version=$version"
 if [ -n "$cloink_server_url" ]; then

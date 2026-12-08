@@ -157,16 +157,14 @@ class IFace implements TunAdapter {
      * selection is the one that reaches the interface.
      */
     private void applyAppFilter(VpnService.Builder builder) {
-        PackageManager packageManager = vpnService.getPackageManager();
-        SplitTunnelConfig.Resolution resolution = effectiveSplitTunnel()
-                .resolve(vpnService.getPackageName(), packageName -> {
-                    try {
-                        packageManager.getApplicationInfo(packageName, 0);
-                        return true;
-                    } catch (PackageManager.NameNotFoundException e) {
-                        return false;
-                    }
-                });
+        // Do not pre-resolve the names here: on Android 11+ package visibility
+        // hides installed apps that have no launcher entry (for example
+        // MDM-provided splitTunnelApps), and getApplicationInfo() would throw
+        // NameNotFoundException for them even though they are installed. Let
+        // the builder resolve each name; it throws NameNotFoundException for
+        // genuinely missing packages, which is ignored below.
+        SplitTunnelConfig.Resolution resolution =
+                effectiveSplitTunnel().resolve(vpnService.getPackageName());
 
         boolean allow = resolution.getFilter() == SplitTunnelConfig.Filter.ALLOW;
         for (String packageName : resolution.getPackages()) {

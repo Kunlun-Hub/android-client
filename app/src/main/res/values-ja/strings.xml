@@ -329,4 +329,9 @@
     <string name="update_download_in_progress">アップデートをダウンロード中です。</string>
     <string name="update_download_network_failed">アップデートのダウンロードに失敗しました（ネットワークエラー）。接続を確認して再試行してください。</string>
     <string name="update_download_file_failed">アップデートのダウンロードに失敗しました（ストレージエラー）。空き容量を確保して再試行してください。</string>
+
+    <string name="update_install_notification_channel">アプリの更新</string>
+    <string name="update_install_notification_title">Cloink の更新をインストールできます</string>
+    <string name="update_install_notification_text">タップして Cloink を開き、バージョン %1$s をインストールします。</string>
+    <string name="update_install_notification_text_generic">タップして Cloink を開き、ダウンロードした更新をインストールします。</string>
 </resources>

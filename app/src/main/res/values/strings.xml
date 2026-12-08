@@ -65,6 +65,10 @@
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Could not check for updates. Please try again.</string>
     <string name="update_action">Update</string>
+    <string name="update_install_notification_channel">App updates</string>
+    <string name="update_install_notification_title">Cloink update ready to install</string>
+    <string name="update_install_notification_text">Tap to open Cloink and install version %1$s.</string>
+    <string name="update_install_notification_text_generic">Tap to open Cloink and install the downloaded update.</string>
     <string name="peers_connected"><![CDATA[<b>%1$d</b> <b>of</b> <b>%2$d</b> Peers connected]]></string>
     <string name="peers_hint_search_peers">Search peers</string>
     <string name="peer_filter_all">All</string>

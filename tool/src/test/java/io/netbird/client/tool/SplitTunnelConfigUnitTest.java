@@ -123,6 +123,20 @@ public class SplitTunnelConfigUnitTest {
         assertEquals(setOf("com.example.a", OWN), r.getPackages());
     }
 
+    // IFace hands every pick to VpnService.Builder without pre-resolving it,
+    // because package visibility can hide an installed app. The builder drops
+    // genuinely missing names by throwing NameNotFoundException.
+    @Test
+    public void resolveWithoutVisibilityPrecheckKeepsEveryPick() {
+        SplitTunnelConfig.Resolution r =
+                config(SplitTunnelConfig.Mode.INCLUDE, Collections.emptySet(),
+                        setOf("com.example.invisible"))
+                        .resolve(OWN);
+
+        assertEquals(SplitTunnelConfig.Filter.ALLOW, r.getFilter());
+        assertEquals(setOf("com.example.invisible", OWN), r.getPackages());
+    }
+
     @Test
     public void emptyIncludeFallsBackToCarryingEverything() {
         SplitTunnelConfig cfg =

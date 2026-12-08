@@ -331,4 +331,9 @@
     <string name="update_download_in_progress">Une mise à jour est déjà en cours de téléchargement.</string>
     <string name="update_download_network_failed">Échec du téléchargement de la mise à jour (erreur réseau). Vérifiez votre connexion et réessayez.</string>
     <string name="update_download_file_failed">Échec du téléchargement de la mise à jour (erreur de stockage). Libérez de l\'espace et réessayez.</string>
+
+    <string name="update_install_notification_channel">Mises à jour de l\'application</string>
+    <string name="update_install_notification_title">Mise à jour de Cloink prête à être installée</string>
+    <string name="update_install_notification_text">Touchez pour ouvrir Cloink et installer la version %1$s.</string>
+    <string name="update_install_notification_text_generic">Touchez pour ouvrir Cloink et installer la mise à jour téléchargée.</string>
 </resources>

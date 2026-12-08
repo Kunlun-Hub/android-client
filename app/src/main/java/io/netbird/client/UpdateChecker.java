@@ -2,6 +2,10 @@ package io.netbird.client;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -19,6 +23,7 @@ import android.util.Log;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
@@ -44,6 +49,10 @@ public final class UpdateChecker {
     private static final String KEY_SHA256 = "sha256";
     private static final String KEY_DOWNLOAD_PATH = "download_path";
     private static final String KEY_PENDING_INSTALL = "pending_install";
+    private static final String KEY_PENDING_INSTALL_VERSION = "pending_install_version";
+    private static final String KEY_INSTALL_PERMISSION_ASKED = "install_permission_asked";
+    private static final String UPDATE_CHANNEL_ID = "cloink_update_install";
+    private static final int UPDATE_NOTIFICATION_ID = 105;
     private static final AtomicBoolean CHECKED = new AtomicBoolean(false);
     private static final AtomicBoolean RECEIVER_REGISTERED = new AtomicBoolean(false);
     private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
@@ -58,6 +67,10 @@ public final class UpdateChecker {
     // Android stubs are not available at class-initialization time.
     private static Handler mainHandler;
     private static Runnable statusPoll;
+    // MainActivity tells us whether it is resumed: starting the package
+    // installer from the DownloadManager receiver while the app is in the
+    // background is silently denied on Android 10+.
+    private static volatile boolean foreground;
 
     // Last successful signed-release check, shared by the startup dialog, the
     // Settings hint and the About page. It is only replaced by a newer
@@ -205,6 +218,7 @@ public final class UpdateChecker {
     }
 
     static void onResume(Activity activity) {
+        foreground = true;
         registerDownloadReceiver(activity.getApplicationContext());
         Context context = activity.getApplicationContext();
         SharedPreferences prefs = prefs(context);
@@ -212,8 +226,12 @@ public final class UpdateChecker {
         String pendingPath = prefs.getString(KEY_PENDING_INSTALL, null);
         if (pendingPath != null) {
             File pending = new File(pendingPath);
-            if (pending.isFile() && canInstallPackages(context)) {
+            if (pending.isFile()) {
+                // installApk launches the installer when permission is already
+                // granted and otherwise opens the unknown-sources page once.
                 installApk(context, pending);
+            } else {
+                clearPendingInstall(prefs);
             }
         }
 
@@ -223,6 +241,7 @@ public final class UpdateChecker {
 
     /** Stops the foreground status poll when the screen goes away. */
     static void onPause() {
+        foreground = false;
         stopStatusPolling();
     }
 
@@ -253,6 +272,24 @@ public final class UpdateChecker {
     }
 
     private static void startDownload(Context context, Release release) {
+        // A verified APK may already be waiting for the installer, for example
+        // when the download finished while the app was in the background. Use
+        // it instead of downloading the same release again.
+        SharedPreferences prefs = prefs(context);
+        String pendingInstallPath = prefs.getString(KEY_PENDING_INSTALL, null);
+        if (pendingInstallPath != null) {
+            File pendingInstall = new File(pendingInstallPath);
+            String pendingVersion = prefs.getString(KEY_PENDING_INSTALL_VERSION, "");
+            if (pendingInstall.isFile()
+                    && (pendingVersion.isEmpty() || pendingVersion.equals(release.version))) {
+                installApk(context, pendingInstall, pendingVersion);
+                return;
+            }
+            // Gone, or for another release: the attempt below replaces it.
+            clearPendingInstall(prefs);
+            cancelInstallNotification(context);
+        }
+
         // The in-memory flag can be stale if a completion broadcast was missed:
         // check the recorded request first, so a finished download is verified
         // and installed instead of being reported as still running.
@@ -471,8 +508,9 @@ public final class UpdateChecker {
                     runOnMainThread(() -> toast(context, R.string.update_verify_failed));
                     return;
                 }
+                String version = prefs(context).getString(KEY_VERSION, "");
                 clearDownload(context);
-                runOnMainThread(() -> installApk(context, target));
+                runOnMainThread(() -> installApk(context, target, version));
             } finally {
                 VERIFYING.set(false);
                 DOWNLOADING.set(false);
@@ -506,22 +544,43 @@ public final class UpdateChecker {
     }
 
     private static void installApk(Context context, File file) {
-        try {
-            if (!file.isFile()) {
-                toast(context, R.string.update_download_failed);
-                return;
-            }
-            if (!canInstallPackages(context)) {
-                prefs(context).edit().putString(KEY_PENDING_INSTALL, file.getAbsolutePath()).apply();
-                Intent settings = new Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + context.getPackageName()));
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(settings);
-                toast(context, R.string.update_install_permission);
-                return;
-            }
+        installApk(context, file, prefs(context).getString(KEY_PENDING_INSTALL_VERSION, ""));
+    }
 
+    private static void installApk(Context context, File file, String version) {
+        if (!file.isFile()) {
+            toast(context, R.string.update_download_failed);
+            return;
+        }
+        if (!foreground) {
+            // Android 10+ silently denies an activity start from a background
+            // app. Keep the file recorded for the next onResume and ask the
+            // user to bring the app back through a notification instead.
+            keepPendingInstall(context, file, version);
+            postInstallNotification(context, version);
+            return;
+        }
+
+        if (!canInstallPackages(context)) {
+            keepPendingInstall(context, file, version);
+            if (!prefs(context).getBoolean(KEY_INSTALL_PERMISSION_ASKED, false)) {
+                prefs(context).edit().putBoolean(KEY_INSTALL_PERMISSION_ASKED, true).apply();
+                try {
+                    Intent settings = new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + context.getPackageName()));
+                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(settings);
+                } catch (Exception e) {
+                    Log.e(LOGTAG, "Failed to open unknown-sources settings", e);
+                    postInstallNotification(context, version);
+                }
+            }
+            toast(context, R.string.update_install_permission);
+            return;
+        }
+
+        try {
             Uri uri = FileProvider.getUriForFile(
                     context,
                     context.getPackageName() + ".fileprovider",
@@ -531,10 +590,78 @@ public final class UpdateChecker {
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(install);
-            prefs(context).edit().remove(KEY_PENDING_INSTALL).apply();
+            cancelInstallNotification(context);
+            // Only forget the pending install once the installer is up.
+            clearPendingInstall(prefs(context));
         } catch (Exception e) {
             Log.e(LOGTAG, "Failed to launch package installer", e);
+            keepPendingInstall(context, file, version);
+            postInstallNotification(context, version);
             toast(context, R.string.update_download_failed);
+        }
+    }
+
+    private static void keepPendingInstall(Context context, File file, String version) {
+        prefs(context).edit()
+                .putString(KEY_PENDING_INSTALL, file.getAbsolutePath())
+                .putString(KEY_PENDING_INSTALL_VERSION, version)
+                .apply();
+    }
+
+    private static void clearPendingInstall(SharedPreferences prefs) {
+        prefs.edit()
+                .remove(KEY_PENDING_INSTALL)
+                .remove(KEY_PENDING_INSTALL_VERSION)
+                .remove(KEY_INSTALL_PERMISSION_ASKED)
+                .apply();
+    }
+
+    private static void postInstallNotification(Context context, String version) {
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+                UPDATE_CHANNEL_ID,
+                context.getString(R.string.update_install_notification_channel),
+                NotificationManager.IMPORTANCE_HIGH);
+        manager.createNotificationChannel(channel);
+
+        Intent intent = new Intent();
+        intent.setClassName(context.getPackageName(), "io.netbird.client.MainActivity");
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        String text = version == null || version.isEmpty()
+                ? context.getString(R.string.update_install_notification_text_generic)
+                : context.getString(R.string.update_install_notification_text, version);
+        Notification notification = new NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_arrow_down_small)
+                .setContentTitle(context.getString(R.string.update_install_notification_title))
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build();
+        try {
+            manager.notify(UPDATE_NOTIFICATION_ID, notification);
+        } catch (SecurityException e) {
+            // POST_NOTIFICATIONS denied on Android 13+: the pending install is
+            // still recorded and runs the next time the app is opened.
+            Log.w(LOGTAG, "Cannot post update install notification", e);
+        }
+    }
+
+    private static void cancelInstallNotification(Context context) {
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(UPDATE_NOTIFICATION_ID);
         }
     }
 

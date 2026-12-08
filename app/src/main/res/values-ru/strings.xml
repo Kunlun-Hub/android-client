@@ -337,4 +337,9 @@
     <string name="update_download_in_progress">Обновление уже загружается.</string>
     <string name="update_download_network_failed">Не удалось загрузить обновление (ошибка сети). Проверьте подключение и повторите попытку.</string>
     <string name="update_download_file_failed">Не удалось загрузить обновление (ошибка хранилища). Освободите место и повторите попытку.</string>
+
+    <string name="update_install_notification_channel">Обновления приложения</string>
+    <string name="update_install_notification_title">Обновление Cloink готово к установке</string>
+    <string name="update_install_notification_text">Нажмите, чтобы открыть Cloink и установить версию %1$s.</string>
+    <string name="update_install_notification_text_generic">Нажмите, чтобы открыть Cloink и установить загруженное обновление.</string>
 </resources>

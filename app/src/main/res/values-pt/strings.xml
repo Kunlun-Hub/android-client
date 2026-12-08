@@ -331,4 +331,9 @@
     <string name="update_download_in_progress">Já está a decorrer o download de uma atualização.</string>
     <string name="update_download_network_failed">O download da atualização falhou (erro de rede). Verifique a ligação e tente novamente.</string>
     <string name="update_download_file_failed">O download da atualização falhou (erro de armazenamento). Liberte espaço e tente novamente.</string>
+
+    <string name="update_install_notification_channel">Atualizações da aplicação</string>
+    <string name="update_install_notification_title">Atualização do Cloink pronta a instalar</string>
+    <string name="update_install_notification_text">Toque para abrir o Cloink e instalar a versão %1$s.</string>
+    <string name="update_install_notification_text_generic">Toque para abrir o Cloink e instalar a atualização transferida.</string>
 </resources>
