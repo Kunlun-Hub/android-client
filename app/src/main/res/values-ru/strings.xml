@@ -36,10 +36,6 @@
     <string name="main_copied">Скопировано</string>
     <string name="main_value_empty">–</string>
 
-    <string name="fragment_firstinstall_continue">Продолжить</string>
-    <string name="firstinstall_setup_description">Нажмите «Продолжить» для Cloink Cloud или выберите «Собственный сервер», чтобы использовать свой сервер</string>
-    <string name="fragment_firstinstall_desc_logo">Логотип Cloink</string>
-    <string name="fragment_firstinstall_androidtv_beta">Поддержка Android TV сейчас находится в бета-версии. Некоторые функции могут работать не так, как ожидается.</string>
 
 
     <string name="about_version">Версия:&#160;</string>
@@ -224,7 +220,6 @@
     <string name="error_vpn_dialog_unavailable">Это устройство не может показать диалог разрешения VPN, поэтому подключение невозможно запустить</string>
     <string name="profiles_dialog_url_add_anyway">Всё равно добавить</string>
     <string name="profiles_dialog_url_save_anyway">Всё равно сохранить</string>
-    <string name="fragment_firstinstall_continue_anyway">Всё равно продолжить</string>
     <string name="main_status_login_required">Требуется вход</string>
     <string name="exit_node_title">Выходной узел</string>
     <string name="exit_node_none">Не выбрано</string>

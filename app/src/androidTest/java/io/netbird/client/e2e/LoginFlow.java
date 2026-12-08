@@ -222,10 +222,8 @@ final class LoginFlow {
      */
     private static void openProfileEditor(MainActivity activity, UiDevice device)
             throws InterruptedException {
-        dismissFirstInstall(activity, device);
-
-        // Retry: the first-install fragment is torn down asynchronously and can
-        // still be settling over the tabs. The editor's own name field — which no
+        // Retry: the dialog is torn down asynchronously and can still be
+        // settling over the tabs. The editor's own name field — which no
         // other screen has — is what confirms we are really in the dialog.
         for (int attempt = 1; attempt <= 3; attempt++) {
             Log.i(TAG, "open profile editor attempt " + attempt);
@@ -245,33 +243,6 @@ final class LoginFlow {
         }
         dumpScreenshot(device, "profile-editor-not-open");
         fail("profile editor (edit_text_profile_name) did not open after 3 attempts");
-    }
-
-    /**
-     * Get past the first-run screen if it is up. It shares {@code row_setup_key}
-     * and {@code switch_setup_key} with the profile editor but enrols the
-     * already-active profile instead of creating a named one, so leaving it on
-     * screen means the test types its setup key into the wrong form — the
-     * profile it expects is never created.
-     */
-    private static void dismissFirstInstall(MainActivity activity, UiDevice device)
-            throws InterruptedException {
-        UiObject2 continueBtn = device.wait(
-                Until.findObject(By.res(PACKAGE, "btn_continue")), UI_TIMEOUT_MS);
-        if (continueBtn == null) {
-            return;
-        }
-        Log.i(TAG, "first-install screen is up — continuing past it");
-        continueBtn.click();
-
-        // Continue tears the fragment down asynchronously, so wait for it to
-        // actually go rather than assuming a fixed delay is enough.
-        if (!device.wait(Until.gone(By.res(PACKAGE, "btn_continue")), UI_TIMEOUT_MS)) {
-            dumpScreenshot(device, "first-install-stuck");
-            fail("first-install screen did not close after tapping Continue");
-        }
-        device.waitForIdle();
-        Log.i(TAG, "first-install screen dismissed");
     }
 
     /**
@@ -335,10 +306,6 @@ final class LoginFlow {
         // touch feedback has to be turned on here too — otherwise the setup step's
         // taps are invisible on the recording, which is where debugging starts.
         new VpnTestHarness(activity).enableTouchVisualization();
-
-        // This runs first in the suite, so on a fresh install the first-run
-        // screen is still in front of the settings and would swallow the taps.
-        dismissFirstInstall(activity, device);
 
         openAdvanced(device);
 

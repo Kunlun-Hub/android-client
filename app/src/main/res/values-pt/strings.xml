@@ -36,10 +36,6 @@
     <string name="main_copied">Copiado</string>
     <string name="main_value_empty">–</string>
 
-    <string name="fragment_firstinstall_continue">Continuar</string>
-    <string name="firstinstall_setup_description">Toque em Continuar para o Cloink Cloud ou escolha Auto-hospedado para o seu próprio servidor</string>
-    <string name="fragment_firstinstall_desc_logo">Logotipo do Cloink</string>
-    <string name="fragment_firstinstall_androidtv_beta">O suporte a Android TV está atualmente em beta. Alguns recursos podem não funcionar como esperado.</string>
 
 
     <string name="about_version">Versão:&#160;</string>
@@ -224,7 +220,6 @@
     <string name="error_vpn_dialog_unavailable">Este dispositivo não consegue mostrar a caixa de diálogo de permissão de VPN, por isso a ligação não pode ser iniciada</string>
     <string name="profiles_dialog_url_add_anyway">Adicionar mesmo assim</string>
     <string name="profiles_dialog_url_save_anyway">Salvar mesmo assim</string>
-    <string name="fragment_firstinstall_continue_anyway">Continuar mesmo assim</string>
     <string name="main_status_login_required">Login necessário</string>
     <string name="exit_node_title">Nó de saída</string>
     <string name="exit_node_none">Nenhum selecionado</string>

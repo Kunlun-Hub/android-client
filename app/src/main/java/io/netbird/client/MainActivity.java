@@ -59,7 +59,6 @@ import io.netbird.client.tool.ServiceStateListener;
 import io.netbird.client.tool.SessionEventListener;
 import io.netbird.client.tool.VPNService;
 import io.netbird.client.ui.DialogFragments;
-import io.netbird.client.ui.PreferenceUI;
 import io.netbird.client.ui.ssh.SshSessionManager;
 import io.netbird.gomobile.android.Android;
 import io.netbird.gomobile.android.ConnectionListener;
@@ -278,14 +277,14 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             int destId = destination.getId();
 
-            // First-launch onboarding takes the whole screen — hide both nav surfaces.
-            // The SSH terminal does the same, so the keyboard and xterm grid get the
-            // full height rather than competing with the toolbar and bottom nav.
+            // The SSH terminal takes the whole screen, so the keyboard and xterm
+            // grid get the full height rather than competing with the toolbar and
+            // bottom nav.
             // Deferred a frame: this listener fires before the fragment swap, so
             // hiding immediately re-layouts the outgoing screen without its toolbar
             // (a visible flash) before the new one appears. By the next frame the
             // destination's view is in place; re-check in case navigation moved on.
-            if (destId == R.id.firstInstallFragment || destId == R.id.nav_ssh_terminal) {
+            if (destId == R.id.nav_ssh_terminal) {
                 binding.getRoot().post(() -> {
                     NavDestination current = navController.getCurrentDestination();
                     if (current == null || current.getId() != destId) {
@@ -405,12 +404,6 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                         }
                     }
                 });
-
-        // The fragment clears the first-launch flag itself once the user commits
-        // to a server, so leaving the app on the onboarding screen shows it again.
-        if (savedInstanceState == null && PreferenceUI.isFirstLaunch(this)) {
-            showFirstInstallFragment();
-        }
 
         handleSessionIntent(getIntent());
         handleAuthRedirectIntent(getIntent());
@@ -982,14 +975,6 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         // with nothing left to bring the service back.
         Intent bindIntent = new Intent(this, VPNService.class);
         bindService(bindIntent, serviceIPC, Context.BIND_AUTO_CREATE | Context.BIND_ABOVE_CLIENT);
-    }
-
-    private void showFirstInstallFragment() {
-        if (navController != null) {
-            navController.navigate(R.id.firstInstallFragment);
-        } else {
-            Log.w(LOGTAG, "NavController is null, can't navigate to FirstInstallFragment");
-        }
     }
 
     private void setToolbarVisible(boolean visible) {

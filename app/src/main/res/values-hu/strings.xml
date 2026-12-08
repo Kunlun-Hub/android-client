@@ -36,10 +36,6 @@
     <string name="main_copied">Másolva</string>
     <string name="main_value_empty">–</string>
 
-    <string name="fragment_firstinstall_continue">Folytatás</string>
-    <string name="firstinstall_setup_description">Koppintson a Folytatás gombra a Cloink Cloudhoz, vagy válassza a „Saját üzemeltetésű” lehetőséget a saját szerveréhez</string>
-    <string name="fragment_firstinstall_desc_logo">Cloink logó</string>
-    <string name="fragment_firstinstall_androidtv_beta">Az Android TV támogatása jelenleg béta állapotú. Egyes funkciók nem feltétlenül működnek az elvárt módon.</string>
 
 
     <string name="about_version">Verzió:&#160;</string>
@@ -224,7 +220,6 @@
     <string name="error_vpn_dialog_unavailable">Ez az eszköz nem tudja megjeleníteni a VPN-engedély párbeszédablakot, így a kapcsolat nem indítható</string>
     <string name="profiles_dialog_url_add_anyway">Hozzáadás mindenképp</string>
     <string name="profiles_dialog_url_save_anyway">Mentés mindenképp</string>
-    <string name="fragment_firstinstall_continue_anyway">Folytatás mindenképp</string>
     <string name="main_status_login_required">Bejelentkezés szükséges</string>
     <string name="exit_node_title">Kilépési csomópont</string>
     <string name="exit_node_none">Nincs kiválasztva</string>

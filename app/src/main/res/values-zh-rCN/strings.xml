@@ -36,10 +36,6 @@
     <string name="main_copied">已复制</string>
     <string name="main_value_empty">–</string>
 
-    <string name="fragment_firstinstall_continue">继续</string>
-    <string name="firstinstall_setup_description">点按“继续”以使用此构建配置的 Cloink 服务器；若要使用自己的服务器，请选择“自托管”</string>
-    <string name="fragment_firstinstall_desc_logo">Cloink 标志</string>
-    <string name="fragment_firstinstall_androidtv_beta">Android TV 支持目前处于测试阶段，部分功能可能无法正常工作。</string>
 
 
     <string name="about_version">版本：&#160;</string>
@@ -224,7 +220,6 @@
     <string name="error_vpn_dialog_unavailable">此设备无法显示 VPN 权限对话框，因此无法启动连接</string>
     <string name="profiles_dialog_url_add_anyway">仍然添加</string>
     <string name="profiles_dialog_url_save_anyway">仍然保存</string>
-    <string name="fragment_firstinstall_continue_anyway">仍然继续</string>
     <string name="main_status_login_required">需要登录</string>
     <string name="exit_node_title">出口节点</string>
     <string name="exit_node_none">未选择</string>
