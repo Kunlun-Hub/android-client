@@ -183,10 +183,13 @@ jobs:
             adb shell settings put global device_provisioned 1
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p io.cloink.client
+            adb shell pm path io.cloink.client
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER io.cloink.client
+            sleep 2
+            adb shell am start -W -n io.cloink.client/io.netbird.client.MainActivity
             sleep 3
             adb logcat -c
-            adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'io.cloink.client://oauth2/callback?code=test-code&state=test-state' -p io.cloink.client
+            adb shell am start -W -n io.cloink.client/io.netbird.client.MainActivity -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'io.cloink.client://oauth2/callback?code=test-code&state=test-state'
             adb shell dumpsys activity activities | grep -F 'io.netbird.client.MainActivity'
             sleep 3
             adb shell run-as io.cloink.client cat shared_prefs/auth_callback_diagnostics.xml > /tmp/oauth-callback.xml
