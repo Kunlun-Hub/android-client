@@ -2,8 +2,6 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.kotlin.android) apply false
-    alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
 }
@@ -23,9 +21,9 @@ val cmdVersionName = project.findProperty("versionName") as String?
 
 // Define the version properties in the extra properties extension
 ext {
-    set("compileSdkVersion", 35)
+    set("compileSdkVersion", 36)
     set("minSdkVersion", 26)
-    set("targetSdkVersion", 35)
+    set("targetSdkVersion", 36)
     set("appVersionCode", cmdVersionCode ?: (versionProps["versionCode"] as String).toInt())
     set("appVersionName", cmdVersionName ?: versionProps["versionName"] as String)
 }

@@ -1,17 +1,24 @@
 #!/bin/bash
-# Script to build Cloink mobile bindings using gomobile
+# Script to build NetBird mobile bindings using gomobile
 # Usage: ./script.sh [version]
 #
 # Version resolution (first match wins):
-#   1. explicit argument            -> the argument ('v' prefix stripped)
-#   2. local build (any HEAD)       -> dev-<sha>
-#   3. CI, HEAD on a release tag    -> that tag, e.g. 0.77.0
-#   4. CI, commits on top of a tag  -> 0.77.0+<sha>
-#   5. CI, no reachable tag         -> ci-<sha>
+#   1. explicit argument               -> the argument ('v' prefix stripped)
+#   2. CLOINK_VERSION environment var  -> that value ('v' prefix stripped)
+#   3. local build (any HEAD)          -> dev-<sha>
+#   4. CI, HEAD on a release tag       -> that tag, e.g. 0.79.0
+#   5. CI, HEAD contains a release tag -> 0.79.0+<sha>
+#   6. CI, no release tag contained    -> ci-<sha>
 #
-# The base tag is the last stable release tag (vX.Y.Z, no pre-release) found
-# walking back HEAD's ancestry in the netbird submodule — the last tag on this
-# branch, not the newest tag in the repository. <sha> is the submodule commit.
+# The base tag is the highest stable release tag (vX.Y.Z, no pre-release) whose
+# changes are all in HEAD of the netbird submodule. <sha> is the submodule
+# commit. NetBird tags releases on release branches, so the tagged commit is
+# often not an ancestor of main: its release-only commits are cherry-picks of
+# main commits. A tag counts as contained when each commit it has on top of
+# HEAD is in HEAD's history as an equivalent patch (git cherry) or under the
+# same pull request number, since cherry-picks are sometimes adjusted and main
+# commits sometimes renamed. A tag that fails the check is skipped for the next
+# lower one, so a miss under-reports the version rather than over-reporting it.
 
 set -euo pipefail
 
@@ -22,6 +29,9 @@ app_path=$(pwd)
 # the management server compares differently from a plain release.
 readonly RELEASE_TAG_MATCH='v[0-9]*'
 readonly RELEASE_TAG_EXCLUDE='*-*'
+
+# The NDK gomobile links against. CI reads this line to install the same one.
+readonly NDK_VERSION=23.1.7779620
 
 # Normalize semantic versions to drop a leading 'v' (e.g., v1.2.3 -> 1.2.3).
 # Only strips if the string starts with 'v' followed by a digit, so it won't affect
@@ -34,13 +44,47 @@ normalize_version() {
   echo "$ver"
 }
 
-describe_release_tag() {
-  git describe --tags "$@" --match "$RELEASE_TAG_MATCH" --exclude "$RELEASE_TAG_EXCLUDE" 2>/dev/null || true
+release_tags_newest_first() {
+  local tag
+  git tag -l "$RELEASE_TAG_MATCH" --sort=-v:refname | while read -r tag; do
+    # shellcheck disable=SC2254
+    case "$tag" in
+      $RELEASE_TAG_EXCLUDE) ;;
+      *) echo "$tag" ;;
+    esac
+  done
+}
+
+pr_number() {
+  grep -oE '\(#[0-9]+\)' <<< "$1" | head -n 1 || true
+}
+
+# Prints the first commit of the tag that HEAD lacks, or nothing when HEAD has
+# all of the tag's changes.
+missing_tag_change() {
+  local tag="$1" head_subjects="$2"
+  local mark sha subject pr
+  while read -r mark sha subject; do
+    [ "$mark" = "-" ] && continue
+    pr=$(pr_number "$subject")
+    if [ -n "$pr" ] && grep -qF "$pr" <<< "$head_subjects"; then
+      continue
+    fi
+    echo "$sha $subject"
+    return
+  done < <(git cherry -v HEAD "$tag")
 }
 
 get_version() {
   if [ -n "${1:-}" ]; then
     normalize_version "$1"
+    return
+  fi
+
+  # Release workflows pass the version Gradle packages the app with, so the
+  # Go core reports the version we built instead of one derived from tags.
+  if [ -n "${CLOINK_VERSION:-}" ]; then
+    normalize_version "$CLOINK_VERSION"
     return
   fi
 
@@ -52,22 +96,25 @@ get_version() {
     return
   fi
 
-  local tag
-  tag=$(describe_release_tag --exact-match)
-  if [ -n "$tag" ]; then
-    normalize_version "$tag"
+  local head head_subjects tag missing
+  head=$(git rev-parse HEAD)
+  head_subjects=$(git log --format=%s HEAD)
+  while read -r tag; do
+    missing=$(missing_tag_change "$tag" "$head_subjects")
+    if [ -n "$missing" ]; then
+      echo "Skipping $tag: HEAD lacks $missing" >&2
+      continue
+    fi
+    echo "Base release tag: $tag" >&2
+    if [ "$(git rev-parse "$tag^{commit}")" = "$head" ]; then
+      normalize_version "$tag"
+    else
+      echo "$(normalize_version "$tag")+$short_hash"
+    fi
     return
-  fi
+  done < <(release_tags_newest_first)
 
-  # Walks HEAD's ancestry, so this is the last release tag on this branch,
-  # not the most recently created tag in the repository.
-  tag=$(describe_release_tag --abbrev=0)
-  if [ -n "$tag" ]; then
-    echo "$(normalize_version "$tag")+$short_hash"
-    return
-  fi
-
-  echo "WARNING: no release tag reachable from HEAD; using ci-$short_hash" >&2
+  echo "WARNING: HEAD contains no release tag; using ci-$short_hash" >&2
   if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
     echo "WARNING: the submodule is a shallow clone; the tag lookup needs full history" >&2
   fi
@@ -112,18 +159,96 @@ ensure_gomobile_tools() {
   done
 }
 
+ensure_ndk() {
+  : "${ANDROID_HOME:?ANDROID_HOME must point at the Android SDK}"
+  export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+  if [ ! -d "$ANDROID_NDK_HOME" ]; then
+    echo "NDK $NDK_VERSION not found under $ANDROID_HOME/ndk; install it with:" >&2
+    echo "  sdkmanager --install \"ndk;$NDK_VERSION\"" >&2
+    exit 1
+  fi
+}
+
 cd netbird
 
 # Get version using the function
 version=$(get_version "${1:-}")
 echo "Using version: $version"
 
+# Cloink builds are packaged per deployment. The defaults match the
+# application sources, and each value can be overridden with the environment
+# variables below (the same names the Gradle build exposes as BuildConfig
+# fields) so the Go library and the Java layer agree.
+cloink_application_id="${CLOINK_APPLICATION_ID:-${NETBIRD_APPLICATION_ID:-io.cloink.client}}"
+cloink_server_url="${CLOINK_SERVER_URL:-}"
+cloink_release_api_url="${CLOINK_RELEASE_API_URL:-}"
+cloink_release_public_key="${CLOINK_RELEASE_PUBLIC_KEY:-}"
+echo "Application ID: $cloink_application_id"
+if [ -n "$cloink_server_url" ]; then
+  echo "Management URL: $cloink_server_url"
+fi
+if [ -n "$cloink_release_api_url" ]; then
+  echo "Release API URL: $cloink_release_api_url"
+fi
+if [ -n "$cloink_release_public_key" ]; then
+  echo "Release public key: $cloink_release_public_key"
+fi
+
+# The pinned Android core hardcodes the OAuth redirect in a const. Rewrite it
+# to the configured application id for this bind so a private build's browser
+# callback scheme matches the manifest's ${applicationId}. The file is put
+# back after the bind, leaving the submodule pin untouched.
+cloink_sso_redirect="$cloink_application_id://oauth2/callback"
+login_go="client/android/login.go"
+if ! grep -q '^const androidSSORedirectURL = ' "$login_go"; then
+  echo "error: expected androidSSORedirectURL in $login_go; the core has changed" >&2
+  exit 1
+fi
+login_go_backup="$(mktemp)"
+cp "$login_go" "$login_go_backup"
+restore_login_go() {
+  cp "$login_go_backup" "$login_go"
+  rm -f "$login_go_backup" "$login_go.tmp"
+}
+trap restore_login_go EXIT
+sed "s#^const androidSSORedirectURL = .*#const androidSSORedirectURL = \"$cloink_sso_redirect\"#" \
+  "$login_go" > "$login_go.tmp"
+mv "$login_go.tmp" "$login_go"
+echo "SSO redirect: $cloink_sso_redirect"
+
+ensure_ndk
+
+# gomobile bind builds in a temporary module that lacks the toolchain directive
+# of go.mod, so hand it the toolchain Go selects here.
+GOTOOLCHAIN=$(go env GOVERSION)
+export GOTOOLCHAIN
+
 ensure_gomobile_tools
 
+# -androidapi must match minSdkVersion in build.gradle.kts. Without it gomobile
+# defaults to API 16, which only NDK r23 and older still accept.
+ldflags="-linkmode=external \"-extldflags=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384\" -checklinkname=0"
+ldflags="$ldflags -X github.com/netbirdio/wireguard-go/ipc.socketDirectory=/data/data/$cloink_application_id/cache/wireguard"
+ldflags="$ldflags -X github.com/netbirdio/netbird/version.version=$version"
+if [ -n "$cloink_server_url" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/client/internal/profilemanager.DefaultManagementURL=$cloink_server_url"
+  ldflags="$ldflags -X github.com/netbirdio/netbird/client/internal/profilemanager.DefaultAdminURL=$cloink_server_url"
+fi
+if [ -n "$cloink_release_api_url" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/version.DefaultReleaseAPIURL=$cloink_release_api_url"
+fi
+if [ -n "$cloink_release_public_key" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/version.UpdatePublicKeyBase64=$cloink_release_public_key"
+fi
+
 CGO_ENABLED=0 gomobile bind \
-  -o "$app_path/gomobile/cloink.aar" \
-  -javapkg=io.cloink.gomobile \
-  -ldflags="-linkmode=external -extldflags=-Wl,-z,max-page-size=16384 -checklinkname=0 -X golang.zx2c4.com/wireguard/ipc.socketDirectory=/data/data/io.cloink.client/cache/wireguard -X github.com/netbirdio/netbird/version.version=$version ${CLOINK_EXTRA_LDFLAGS:-}" \
+  -androidapi 26 \
+  -o "$app_path/gomobile/netbird.aar" \
+  -javapkg=io.netbird.gomobile \
+  -ldflags="$ldflags" \
   "$(pwd)/client/android"
+
+restore_login_go
+trap - EXIT
 
 cd - > /dev/null
