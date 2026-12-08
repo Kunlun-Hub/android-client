@@ -178,9 +178,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            apk=$(find debug-artifacts -name '*.apk' -print -quit)
-            test -n "$apk"
-            adb install -r "$apk"
+            apk=$(find "$GITHUB_WORKSPACE/debug-artifacts" -name '*.apk' -print -quit); test -n "$apk"; adb install -r "$apk"
             adb shell settings put secure user_setup_complete 1
             adb shell settings put global device_provisioned 1
             adb shell input keyevent KEYCODE_WAKEUP
@@ -188,8 +186,7 @@ jobs:
             adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p io.cloink.client
             sleep 3
             adb logcat -c
-            adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
-              -d 'io.cloink.client://oauth2/callback?code=test-code&state=test-state' -p io.cloink.client
+            adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'io.cloink.client://oauth2/callback?code=test-code&state=test-state' -p io.cloink.client
             adb shell dumpsys activity activities | grep -F 'io.netbird.client.MainActivity'
             sleep 3
             adb shell run-as io.cloink.client cat shared_prefs/auth_callback_diagnostics.xml > /tmp/oauth-callback.xml
