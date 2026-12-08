@@ -28,22 +28,112 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.netbird.gomobile.android.Android;
 
-final class UpdateChecker {
+public final class UpdateChecker {
     private static final String LOGTAG = "CloinkUpdateChecker";
     private static final String PREFS = "cloink_update";
     private static final String KEY_DOWNLOAD_ID = "download_id";
     private static final String KEY_VERSION = "version";
     private static final String KEY_SHA256 = "sha256";
+    private static final String KEY_DOWNLOAD_PATH = "download_path";
     private static final String KEY_PENDING_INSTALL = "pending_install";
     private static final AtomicBoolean CHECKED = new AtomicBoolean(false);
     private static final AtomicBoolean RECEIVER_REGISTERED = new AtomicBoolean(false);
+    private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
+    // Checks are serialized so the startup check and a manual check never call
+    // the Go binding at the same time.
+    private static final ExecutorService CHECK_EXECUTOR = Executors.newSingleThreadExecutor();
+
+    // Last successful signed-release check, shared by the startup dialog, the
+    // Settings hint and the About page. It is only replaced by a newer
+    // successful check, so a failed manual check leaves the previous state
+    // visible instead of blanking the screen.
+    private static volatile Release cachedRelease;
+    private static volatile State cachedState = State.unknown();
 
     private UpdateChecker() {
+    }
+
+    /** The signed release metadata needed to download and verify an APK. */
+    public static final class Release {
+        final String version;
+        final String downloadUrl;
+        final String sha256;
+
+        Release(String version, String downloadUrl, String sha256) {
+            this.version = version;
+            this.downloadUrl = downloadUrl;
+            this.sha256 = sha256 == null ? "" : sha256.toLowerCase(Locale.US);
+        }
+    }
+
+    /**
+     * What the last successful check says about this install.
+     *
+     * The comparison is pure so the update surfaces and their unit tests do
+     * not need a running Android environment.
+     */
+    public static final class State {
+        public static final int UNKNOWN = 0;
+        public static final int UP_TO_DATE = 1;
+        public static final int AVAILABLE = 2;
+
+        public final int status;
+        public final String latestVersion;
+        /** True only when a check completed and found a newer release. */
+        public final boolean updateAvailable;
+
+        private State(int status, String latestVersion) {
+            this.status = status;
+            this.latestVersion = latestVersion;
+            this.updateAvailable = status == AVAILABLE;
+        }
+
+        public static State unknown() {
+            return new State(UNKNOWN, null);
+        }
+
+        static State evaluate(String latestVersion, String installedVersion, long installedVersionCode) {
+            if (latestVersion == null || latestVersion.trim().isEmpty()) {
+                return unknown();
+            }
+            return isNewer(latestVersion, installedVersion, installedVersionCode)
+                    ? new State(AVAILABLE, latestVersion)
+                    : new State(UP_TO_DATE, latestVersion);
+        }
+    }
+
+    public interface CheckCallback {
+        void onChecked(State state, Release release);
+    }
+
+    /** Notified on the main thread when a check updates the cached state. */
+    public interface StateListener {
+        void onUpdateStateChanged(State state);
+    }
+
+    private static final CopyOnWriteArrayList<StateListener> STATE_LISTENERS =
+            new CopyOnWriteArrayList<>();
+
+    public static void addStateListener(StateListener listener) {
+        if (listener != null) {
+            STATE_LISTENERS.addIfAbsent(listener);
+        }
+    }
+
+    public static void removeStateListener(StateListener listener) {
+        STATE_LISTENERS.remove(listener);
+    }
+
+    public static State state() {
+        return cachedState;
     }
 
     static void check(MainActivity activity) {
@@ -51,26 +141,58 @@ final class UpdateChecker {
         if (!CHECKED.compareAndSet(false, true)) {
             return;
         }
-        Executors.newSingleThreadExecutor().execute(() -> {
+        checkInBackground(activity.getApplicationContext(), (state, release) -> {
+            if (state.updateAvailable && release != null) {
+                showPrompt(activity, release);
+            }
+        });
+    }
+
+    /**
+     * Runs a fresh signed-release check for the About page. Unlike the startup
+     * check this bypasses {@link #CHECKED}, so a manual check always reaches
+     * the network and updates the shared cached state.
+     */
+    public static void checkManually(Activity activity, CheckCallback callback) {
+        registerDownloadReceiver(activity.getApplicationContext());
+        checkInBackground(activity.getApplicationContext(), callback);
+    }
+
+    private static void checkInBackground(Context context, CheckCallback callback) {
+        CHECK_EXECUTOR.execute(() -> {
+            State state = State.unknown();
+            Release release = null;
             try {
-                PackageInfo packageInfo = activity.getPackageManager()
-                        .getPackageInfo(activity.getPackageName(), 0);
-                cleanupInstalledUpdate(activity.getApplicationContext(), packageInfo.versionName);
+                PackageInfo packageInfo = context.getPackageManager()
+                        .getPackageInfo(context.getPackageName(), 0);
+                cleanupInstalledUpdate(context, packageInfo.versionName);
                 // The Go core verifies the Ed25519 signature before returning
                 // metadata; the downloaded APK is checked against its sha256
                 // below before the installer is opened.
-                JSONObject release = new JSONObject(
+                JSONObject json = new JSONObject(
                         Android.latestSignedRelease("android", "universal"));
-                String availableVersion = release.getString("version");
+                release = new Release(
+                        json.getString("version"),
+                        json.getString("downloadUrl"),
+                        json.optString("sha256", ""));
                 long installedVersionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                         ? packageInfo.getLongVersionCode() : packageInfo.versionCode;
-                if (!isNewer(availableVersion, packageInfo.versionName, installedVersionCode)) {
-                    return;
-                }
-                activity.runOnUiThread(() -> showPrompt(activity, release));
+                state = State.evaluate(release.version, packageInfo.versionName, installedVersionCode);
+                cachedRelease = release;
+                cachedState = state;
             } catch (Exception e) {
                 Log.w(LOGTAG, "Signed update check failed", e);
             }
+            State resultState = state;
+            Release resultRelease = release;
+            runOnMainThread(() -> {
+                if (resultRelease != null) {
+                    for (StateListener listener : STATE_LISTENERS) {
+                        listener.onUpdateStateChanged(resultState);
+                    }
+                }
+                callback.onChecked(resultState, resultRelease);
+            });
         });
     }
 
@@ -90,46 +212,75 @@ final class UpdateChecker {
         resumePendingDownload(context);
     }
 
-    private static void showPrompt(Activity activity, JSONObject release) {
+    private static void showPrompt(Activity activity, Release release) {
         if (activity.isFinishing() || activity.isDestroyed()) {
             return;
         }
-        String version = release.optString("version");
         new AlertDialog.Builder(activity)
                 .setTitle(R.string.update_available_title)
-                .setMessage(activity.getString(R.string.update_available_message, version))
+                .setMessage(activity.getString(R.string.update_available_message, release.version))
                 .setNegativeButton(R.string.update_later, null)
                 .setPositiveButton(R.string.update_download,
                         (dialog, which) -> startDownload(activity, release))
                 .show();
     }
 
-    private static void startDownload(Context context, JSONObject release) {
+    /**
+     * Starts the download for the cached release, for surfaces other than the
+     * startup dialog (the About page's 更新 button).
+     */
+    public static void startUpdate(Activity activity) {
+        Release release = cachedRelease;
+        if (release == null) {
+            toast(activity, R.string.update_check_failed);
+            return;
+        }
+        startDownload(activity.getApplicationContext(), release);
+    }
+
+    private static void startDownload(Context context, Release release) {
+        if (!DOWNLOADING.compareAndSet(false, true)) {
+            toast(context, R.string.update_download_in_progress);
+            return;
+        }
         try {
-            String version = release.getString("version");
-            String downloadUrl = release.getString("downloadUrl");
-            String expectedSha = release.optString("sha256", "").toLowerCase();
-            File target = updateFile(context, version);
-            if (target == null) {
-                toast(context, R.string.update_download_failed);
+            String expectedSha = release.sha256;
+
+            // A previous attempt may have finished but never reached the
+            // installer (the process died, or the installer was dismissed).
+            // Reuse that APK instead of downloading it again.
+            File existing = recordedDownloadFile(context);
+            if (existing != null && existing.isFile() && !expectedSha.isEmpty()
+                    && expectedSha.equalsIgnoreCase(sha256(existing))) {
+                clearDownload(context);
+                installApk(context, existing);
+                DOWNLOADING.set(false);
                 return;
             }
 
-            if (target.isFile() && expectedSha.equalsIgnoreCase(sha256(target))) {
-                installApk(context, target);
+            // DownloadManager owns its destination file. A failed or still
+            // running request for the same path makes the next enqueue fail,
+            // so drop the previous request and its partial file first. Each
+            // attempt then writes to a unique name, so a stale request can
+            // never block a retry.
+            cancelDownload(context);
+            deleteStaleUpdateFiles(context);
+
+            File target = newUpdateFile(context, release.version);
+            if (target == null) {
+                DOWNLOADING.set(false);
+                toast(context, R.string.update_download_failed);
                 return;
-            }
-            if (target.isFile() && !target.delete()) {
-                Log.w(LOGTAG, "Unable to remove stale update file " + target);
             }
 
             DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
             if (manager == null) {
+                DOWNLOADING.set(false);
                 toast(context, R.string.update_download_failed);
                 return;
             }
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(downloadUrl));
-            request.setTitle("Cloink " + version);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(release.downloadUrl));
+            request.setTitle("Cloink " + release.version);
             request.setDescription(context.getString(R.string.update_downloading));
             request.setMimeType("application/vnd.android.package-archive");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
@@ -140,12 +291,14 @@ final class UpdateChecker {
             long id = manager.enqueue(request);
             prefs(context).edit()
                     .putLong(KEY_DOWNLOAD_ID, id)
-                    .putString(KEY_VERSION, version)
+                    .putString(KEY_VERSION, release.version)
                     .putString(KEY_SHA256, expectedSha)
+                    .putString(KEY_DOWNLOAD_PATH, target.getAbsolutePath())
                     .apply();
             toast(context, R.string.update_downloading);
         } catch (Exception e) {
             Log.e(LOGTAG, "Failed to start signed update download", e);
+            DOWNLOADING.set(false);
             toast(context, R.string.update_download_failed);
         }
     }
@@ -156,26 +309,28 @@ final class UpdateChecker {
         if (id <= 0) {
             return;
         }
-        String version = prefs.getString(KEY_VERSION, "");
-        String expectedSha = prefs.getString(KEY_SHA256, "");
-        File target = updateFile(context, version);
-        if (target != null && target.isFile() && expectedSha.equalsIgnoreCase(sha256(target))) {
-            clearDownload(context);
-            installApk(context, target);
+        if (DOWNLOADING.get()) {
+            // The completion receiver (or a running verification) already owns
+            // this attempt.
             return;
         }
-
         DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         if (manager == null) {
             clearDownload(context);
+            DOWNLOADING.set(false);
             return;
         }
-        int status = downloadStatus(manager, id);
-        if (status == DownloadManager.STATUS_SUCCESSFUL) {
-            verifyAndInstall(context, target, expectedSha);
-        } else if (status == DownloadManager.STATUS_FAILED) {
+        DownloadInfo info = downloadInfo(manager, id);
+        if (info == null) {
+            // The request is gone from DownloadManager (removed or pruned),
+            // so the recorded attempt can no longer complete.
             clearDownload(context);
-            toast(context, R.string.update_download_failed);
+            DOWNLOADING.set(false);
+        } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+            verifyAndInstall(context, recordedDownloadFile(context),
+                    prefs.getString(KEY_SHA256, ""));
+        } else if (info.status == DownloadManager.STATUS_FAILED) {
+            failDownload(context, id, info);
         }
     }
 
@@ -191,20 +346,22 @@ final class UpdateChecker {
                 if (id <= 0 || id != prefs.getLong(KEY_DOWNLOAD_ID, -1)) {
                     return;
                 }
-                String version = prefs.getString(KEY_VERSION, "");
                 String expectedSha = prefs.getString(KEY_SHA256, "");
-                File target = updateFile(receiverContext, version);
+                File target = recordedDownloadFile(receiverContext);
                 DownloadManager manager = (DownloadManager) receiverContext.getSystemService(Context.DOWNLOAD_SERVICE);
                 if (manager == null) {
                     clearDownload(receiverContext);
+                    DOWNLOADING.set(false);
                     return;
                 }
-                int status = downloadStatus(manager, id);
-                if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                    verifyAndInstall(receiverContext, target, expectedSha);
-                } else if (status == DownloadManager.STATUS_FAILED) {
+                DownloadInfo info = downloadInfo(manager, id);
+                if (info == null) {
                     clearDownload(receiverContext);
-                    toast(receiverContext, R.string.update_download_failed);
+                    DOWNLOADING.set(false);
+                } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+                    verifyAndInstall(receiverContext, target, expectedSha);
+                } else if (info.status == DownloadManager.STATUS_FAILED) {
+                    failDownload(receiverContext, id, info);
                 }
             }
         };
@@ -218,28 +375,57 @@ final class UpdateChecker {
     private static void verifyAndInstall(Context context, File target, String expectedSha) {
         if (target == null || !target.isFile()) {
             clearDownload(context);
+            DOWNLOADING.set(false);
             toast(context, R.string.update_download_failed);
             return;
         }
         if (expectedSha == null || expectedSha.isEmpty()) {
             clearDownload(context);
+            DOWNLOADING.set(false);
             toast(context, R.string.update_verify_failed);
             return;
         }
         Executors.newSingleThreadExecutor().execute(() -> {
-            String actualSha = sha256(target);
-            if (!expectedSha.equalsIgnoreCase(actualSha)) {
-                Log.w(LOGTAG, "Update checksum mismatch: expected " + expectedSha + " got " + actualSha);
-                if (!target.delete()) {
-                    Log.w(LOGTAG, "Unable to remove failed update file " + target);
+            try {
+                String actualSha = sha256(target);
+                if (!expectedSha.equalsIgnoreCase(actualSha)) {
+                    Log.w(LOGTAG, "Update checksum mismatch: expected " + expectedSha + " got " + actualSha);
+                    deleteFile(target);
+                    clearDownload(context);
+                    runOnMainThread(() -> toast(context, R.string.update_verify_failed));
+                    return;
                 }
                 clearDownload(context);
-                runOnMainThread(() -> toast(context, R.string.update_verify_failed));
-                return;
+                runOnMainThread(() -> installApk(context, target));
+            } finally {
+                DOWNLOADING.set(false);
             }
-            clearDownload(context);
-            runOnMainThread(() -> installApk(context, target));
         });
+    }
+
+    private static void failDownload(Context context, long id, DownloadInfo info) {
+        Log.w(LOGTAG, "Update download " + id + " failed: status=" + info.status
+                + " reason=" + info.reason + " localUri=" + info.localUri);
+        deleteRecordedFile(context);
+        clearDownload(context);
+        DOWNLOADING.set(false);
+        toast(context, failureMessage(info.reason));
+    }
+
+    private static int failureMessage(int reason) {
+        switch (reason) {
+            case DownloadManager.ERROR_CANNOT_RESUME:
+            case DownloadManager.ERROR_HTTP_DATA_ERROR:
+            case DownloadManager.ERROR_UNHANDLED_HTTP_CODE:
+            case DownloadManager.ERROR_TOO_MANY_REDIRECTS:
+                return R.string.update_download_network_failed;
+            case DownloadManager.ERROR_FILE_ERROR:
+            case DownloadManager.ERROR_FILE_ALREADY_EXISTS:
+            case DownloadManager.ERROR_INSUFFICIENT_SPACE:
+                return R.string.update_download_file_failed;
+            default:
+                return R.string.update_download_failed;
+        }
     }
 
     private static void installApk(Context context, File file) {
@@ -282,24 +468,107 @@ final class UpdateChecker {
         return context.getPackageManager().canRequestPackageInstalls();
     }
 
-    private static int downloadStatus(DownloadManager manager, long id) {
+    private static final class DownloadInfo {
+        final int status;
+        final int reason;
+        final String localUri;
+
+        DownloadInfo(int status, int reason, String localUri) {
+            this.status = status;
+            this.reason = reason;
+            this.localUri = localUri;
+        }
+    }
+
+    private static DownloadInfo downloadInfo(DownloadManager manager, long id) {
         try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id))) {
             if (cursor != null && cursor.moveToFirst()) {
-                return cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                return new DownloadInfo(
+                        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
+                        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
+                        cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)));
             }
         } catch (Exception e) {
             Log.w(LOGTAG, "Unable to query update download", e);
         }
-        return DownloadManager.STATUS_PENDING;
+        return null;
     }
 
+    /** Destination used by older builds, which overwrote one fixed file name. */
     private static File updateFile(Context context, String version) {
         File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (dir == null) {
             return null;
         }
-        String safeVersion = version == null ? "" : version.replaceAll("[^0-9A-Za-z._-]", "_");
-        return new File(dir, "cloink-" + safeVersion + ".apk");
+        return new File(dir, "cloink-" + safeVersion(version) + ".apk");
+    }
+
+    /** Unique destination per attempt, so no stale request owns this path. */
+    private static File newUpdateFile(Context context, String version) {
+        File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) {
+            return null;
+        }
+        return new File(dir, "cloink-" + safeVersion(version) + "-" + System.currentTimeMillis() + ".apk");
+    }
+
+    private static String safeVersion(String version) {
+        return version == null ? "" : version.replaceAll("[^0-9A-Za-z._-]", "_");
+    }
+
+    private static File recordedDownloadFile(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String path = prefs.getString(KEY_DOWNLOAD_PATH, null);
+        if (path != null) {
+            return new File(path);
+        }
+        // Prefs written by older builds recorded only the version and used a
+        // fixed file name.
+        return updateFile(context, prefs.getString(KEY_VERSION, ""));
+    }
+
+    private static void cancelDownload(Context context) {
+        SharedPreferences prefs = prefs(context);
+        long id = prefs.getLong(KEY_DOWNLOAD_ID, -1);
+        if (id > 0) {
+            DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (manager != null) {
+                try {
+                    manager.remove(id);
+                } catch (Exception e) {
+                    Log.w(LOGTAG, "Unable to remove previous update download " + id, e);
+                }
+            }
+        }
+        deleteRecordedFile(context);
+        clearDownload(context);
+    }
+
+    private static void deleteRecordedFile(Context context) {
+        deleteFile(recordedDownloadFile(context));
+    }
+
+    private static void deleteFile(File file) {
+        if (file != null && file.isFile() && !file.delete()) {
+            Log.w(LOGTAG, "Unable to remove update file " + file);
+        }
+    }
+
+    private static void deleteStaleUpdateFiles(Context context) {
+        File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            String name = file.getName();
+            if (name.startsWith("cloink-") && name.endsWith(".apk")) {
+                deleteFile(file);
+            }
+        }
     }
 
     private static void cleanupInstalledUpdate(Context context, String currentVersion) {
@@ -307,9 +576,23 @@ final class UpdateChecker {
         if (prefs.contains(KEY_DOWNLOAD_ID) || prefs.contains(KEY_PENDING_INSTALL)) {
             return;
         }
-        File installedPackage = updateFile(context, currentVersion);
-        if (installedPackage != null && installedPackage.isFile() && !installedPackage.delete()) {
-            Log.w(LOGTAG, "Unable to remove installed update file " + installedPackage);
+        File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        // Keep the APK for the version installed right now: an open package
+        // installer may still read from it. Every other update file is left
+        // over from an abandoned attempt (attempts use unique names).
+        String current = safeVersion(currentVersion);
+        for (File file : files) {
+            String name = file.getName();
+            if (name.startsWith("cloink-") && name.endsWith(".apk") && !name.contains(current)) {
+                deleteFile(file);
+            }
         }
     }
 
@@ -322,6 +605,7 @@ final class UpdateChecker {
                 .remove(KEY_DOWNLOAD_ID)
                 .remove(KEY_VERSION)
                 .remove(KEY_SHA256)
+                .remove(KEY_DOWNLOAD_PATH)
                 .apply();
     }
 
