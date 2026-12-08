@@ -121,6 +121,12 @@ jobs:
       - name: Build Android
         id: build
         uses: ./.github/actions/build-android
+        env:
+          # The Go core reports this to the management server and in debug
+          # bundles, so it must be the version we actually built rather than
+          # one derived from tags in this fork. The composite action and
+          # build-android-lib.sh inherit the step environment.
+          CLOINK_VERSION: ${{ steps.version.outputs.version_name }}
         with:
           version_name: ${{ steps.version.outputs.version_name }}
           version_code: ${{ steps.version_code.outputs.version_code }}

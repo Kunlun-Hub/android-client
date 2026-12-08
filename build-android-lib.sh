@@ -4,10 +4,11 @@
 #
 # Version resolution (first match wins):
 #   1. explicit argument               -> the argument ('v' prefix stripped)
-#   2. local build (any HEAD)          -> dev-<sha>
-#   3. CI, HEAD on a release tag       -> that tag, e.g. 0.79.0
-#   4. CI, HEAD contains a release tag -> 0.79.0+<sha>
-#   5. CI, no release tag contained    -> ci-<sha>
+#   2. CLOINK_VERSION environment var  -> that value ('v' prefix stripped)
+#   3. local build (any HEAD)          -> dev-<sha>
+#   4. CI, HEAD on a release tag       -> that tag, e.g. 0.79.0
+#   5. CI, HEAD contains a release tag -> 0.79.0+<sha>
+#   6. CI, no release tag contained    -> ci-<sha>
 #
 # The base tag is the highest stable release tag (vX.Y.Z, no pre-release) whose
 # changes are all in HEAD of the netbird submodule. <sha> is the submodule
@@ -77,6 +78,13 @@ missing_tag_change() {
 get_version() {
   if [ -n "${1:-}" ]; then
     normalize_version "$1"
+    return
+  fi
+
+  # Release workflows pass the version Gradle packages the app with, so the
+  # Go core reports the version we built instead of one derived from tags.
+  if [ -n "${CLOINK_VERSION:-}" ]; then
+    normalize_version "$CLOINK_VERSION"
     return
   fi
 

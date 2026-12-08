@@ -4,7 +4,7 @@
 
 ## 1. 可配置项
 
-除 `CLOINK_RELEASE_PUBLIC_KEY`（只注入 Go 核心，见第 3 节）外，所有项都同时支持 Gradle `-P` 参数与同名环境变量；`-P` 优先。
+除 `CLOINK_RELEASE_PUBLIC_KEY` 与 `CLOINK_VERSION`（只注入 Go 核心，见第 3 节）外，所有项都同时支持 Gradle `-P` 参数与同名环境变量；`-P` 优先。
 
 | 名称 | 默认值 | 作用 | BuildConfig 字段 |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@
 | `CLOINK_RELEASE_API_URL` | `https://one.4w.ink/api/version-releases/public` | 应用内更新使用的已签名发布清单地址 | `BuildConfig.CLOINK_RELEASE_API_URL` |
 | `CLOINK_DEBUG_UPLOAD_URL` | 空 | 调试包上传服务地址；为空时由 Go 核心从当前管理服务器推导 `${CLOINK_SERVER_URL}/api/debug-bundles/upload-url` | `BuildConfig.CLOINK_DEBUG_UPLOAD_URL` |
 | `CLOINK_RELEASE_PUBLIC_KEY` | 空 | 校验已签名发布清单的 Ed25519 公钥，base64 编码的 SubjectPublicKeyInfo DER；只由 `build-android-lib.sh` 通过 `-X` 注入 Go 核心 | 无（仅 Go 核心） |
+| `CLOINK_VERSION` | 空 | Go 核心上报的客户端版本；非空时只由 `build-android-lib.sh` 通过 `-X` 注入，发布构建传入与 Gradle `versionName` 相同的值 | 无（仅 Go 核心） |
 
 `namespace` 固定为 `io.netbird.client`，不随 applicationId 改变；Go 绑定包名固定为 `io.netbird.gomobile`。
 
@@ -89,6 +90,7 @@ CLOINK_RELEASE_API_URL=https://vpn.other.example/api/version-releases/public \
 - `CLOINK_SERVER_URL` → `profilemanager.DefaultManagementURL` / `DefaultAdminURL`。
 - `CLOINK_RELEASE_API_URL` → `version.DefaultReleaseAPIURL`。
 - `CLOINK_RELEASE_PUBLIC_KEY` → `version.UpdatePublicKeyBase64`；只有非空时才追加该 `-X`，为空（CI 默认）时完全不注入，Go 核心使用内置公钥。
+- `CLOINK_VERSION` → `version.version`（`version.NetbirdVersion()`）；即管理服务器、仪表盘和调试包中显示的客户端版本。优先级为：脚本显式参数 > `CLOINK_VERSION` > 现有 dev-/tag 推导，仅去掉开头的 `v`。发布构建必须让它与应用 `versionName` 一致：本仓库不发布上游的版本 tag，若沿用 tag 推导，Go 核心会报告一个过期的旧版本（例如应用为 0.85.x 时核心仍显示 0.77.1+b8f55437），管理端排障和调试包都会失真。build-debug 与本地构建不设置该变量，行为保持不变（`ci-<sha>` / `dev-<sha>`）。
 
 ### 更新清单校验公钥 `CLOINK_RELEASE_PUBLIC_KEY`
 
@@ -139,6 +141,8 @@ CLOINK_RELEASE_API_URL=https://vpn.other.example/api/version-releases/public \
 | `release_public_key` | 空 | 非空时导出为 `CLOINK_RELEASE_PUBLIC_KEY`；base64 的 Ed25519 SubjectPublicKeyInfo DER，公开数据，不是 secret |
 
 导出的环境变量是 job 级环境变量，composite action、`build-android-lib.sh` 与 Gradle 都会读到；versionCode 仍取 `github.run_number + 41`，与输入无关。签名与 Firebase 仍走仓库/环境 secret，工作流文件里不新增任何 secret。
+
+`Build Android` 步骤还会把解析后的 `version_name` 作为 `CLOINK_VERSION` 传给 composite action，`build-android-lib.sh` 用它注入 Go 核心的 `version.version`。因此发布构建的 Go 核心版本与应用版本始终一致，管理服务器、仪表盘与调试包上报的就是实际构建的 0.85.x，而不是本仓库里上游 tag 推导出的旧版本。
 
 示例（测试环境出包）：
 
