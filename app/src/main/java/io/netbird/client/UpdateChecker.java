@@ -47,6 +47,7 @@ public final class UpdateChecker {
     private static final AtomicBoolean CHECKED = new AtomicBoolean(false);
     private static final AtomicBoolean RECEIVER_REGISTERED = new AtomicBoolean(false);
     private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
+    private static final AtomicBoolean VERIFYING = new AtomicBoolean(false);
     // Checks are serialized so the startup check and a manual check never call
     // the Go binding at the same time.
     private static final ExecutorService CHECK_EXECUTOR = Executors.newSingleThreadExecutor();
@@ -327,7 +328,6 @@ public final class UpdateChecker {
             clearDownload(context);
             DOWNLOADING.set(false);
         } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
-            DOWNLOADING.set(true);
             verifyAndInstall(context, recordedDownloadFile(context),
                     prefs.getString(KEY_SHA256, ""));
         } else if (info.status == DownloadManager.STATUS_FAILED) {
@@ -360,7 +360,6 @@ public final class UpdateChecker {
                     clearDownload(receiverContext);
                     DOWNLOADING.set(false);
                 } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
-                    DOWNLOADING.set(true);
                     verifyAndInstall(receiverContext, target, expectedSha);
                 } else if (info.status == DownloadManager.STATUS_FAILED) {
                     failDownload(receiverContext, id, info);
@@ -375,15 +374,23 @@ public final class UpdateChecker {
     }
 
     private static void verifyAndInstall(Context context, File target, String expectedSha) {
+        // The completion receiver and onResume can both see the finished
+        // download; only one of them may verify and open the installer.
+        if (!VERIFYING.compareAndSet(false, true)) {
+            return;
+        }
+        DOWNLOADING.set(true);
         if (target == null || !target.isFile()) {
             clearDownload(context);
             DOWNLOADING.set(false);
+            VERIFYING.set(false);
             toast(context, R.string.update_download_failed);
             return;
         }
         if (expectedSha == null || expectedSha.isEmpty()) {
             clearDownload(context);
             DOWNLOADING.set(false);
+            VERIFYING.set(false);
             toast(context, R.string.update_verify_failed);
             return;
         }
@@ -400,6 +407,7 @@ public final class UpdateChecker {
                 clearDownload(context);
                 runOnMainThread(() -> installApk(context, target));
             } finally {
+                VERIFYING.set(false);
                 DOWNLOADING.set(false);
             }
         });
@@ -590,10 +598,15 @@ public final class UpdateChecker {
         // been installed the APK for the running version is the one the
         // installer just consumed. A pending rebuild of the same versionName
         // carries a fourth segment and does not match this prefix.
-        String prefix = "cloink-" + safeVersion(currentVersion);
+        String current = safeVersion(currentVersion);
+        if (current.isEmpty()) {
+            return;
+        }
+        String prefix = "cloink-" + current;
         for (File file : files) {
             String name = file.getName();
-            if (name.equals(prefix + ".apk") || name.startsWith(prefix + "-")) {
+            if (name.endsWith(".apk")
+                    && (name.equals(prefix + ".apk") || name.startsWith(prefix + "-"))) {
                 deleteFile(file);
             }
         }
