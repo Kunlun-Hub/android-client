@@ -101,41 +101,6 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
 
         Preferences preferences = new Preferences(inflater.getContext());
 
-        // Rosenpass settings
-        try {
-            binding.switchRosenpass.setChecked(goPreferences.getRosenpassEnabled());
-            setPermissiveEnabled(binding.switchRosenpass.isChecked());
-            if (binding.switchRosenpass.isChecked()) {
-                binding.switchRosenpassPermissive.setChecked(goPreferences.getRosenpassPermissive());
-            }
-
-        } catch (Exception e) {
-            Log.e(LOGTAG, "Error getting Rosenpass settings", e);
-            Toast.makeText(inflater.getContext(), getString(R.string.error_generic, e.toString()), Toast.LENGTH_SHORT).show();
-            binding.switchRosenpass.setChecked(false);
-            setPermissiveEnabled(false);
-        }
-
-        binding.switchRosenpass.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            goPreferences.setRosenpassEnabled(isChecked);
-            setPermissiveEnabled(isChecked);
-            // Only when it is ours to drive: toggling a managed switch would fire
-            // its listener and stage a write the policy is about to refuse.
-            if (!isChecked && !permissiveManaged()) {
-                binding.switchRosenpassPermissive.setChecked(false);
-            }
-            commit();
-        });
-
-        binding.layoutRosenpas.setOnClickListener(v -> binding.switchRosenpass.toggle());
-
-        binding.switchRosenpassPermissive.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            goPreferences.setRosenpassPermissive(isChecked);
-            commit();
-        });
-
-        binding.layoutRosenpassPermissive.setOnClickListener(v -> binding.switchRosenpassPermissive.toggle());
-
         configureForceRelayConnectionSwitch(preferences);
 
         // Initialize engine config switches (your settings)
@@ -175,10 +140,6 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         if (everything || mdm.mdm.preSharedKey) {
             MDMLock.lockControls(binding.presharedKey, binding.btnSave);
         }
-        lockRow(everything || mdm.mdm.rosenpassEnabled,
-                binding.layoutRosenpas, binding.switchRosenpass);
-        lockRow(everything || mdm.mdm.rosenpassPermissive,
-                binding.layoutRosenpassPermissive, binding.switchRosenpassPermissive);
         lockRow(everything || mdm.mdm.allowServerSSH != null,
                 binding.layoutAllowSsh, binding.switchAllowSsh);
         lockRow(everything || mdm.mdm.disableClientRoutes,
@@ -216,18 +177,6 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         if (managed) {
             MDMLock.lock(row, control);
         }
-    }
-
-    /**
-     * Rosenpass permissive follows Rosenpass itself — off with it, on with it —
-     * unless the policy holds it, in which case it stays where the policy put it.
-     */
-    private void setPermissiveEnabled(boolean enabled) {
-        binding.switchRosenpassPermissive.setEnabled(enabled && !permissiveManaged());
-    }
-
-    private boolean permissiveManaged() {
-        return mdm.features.disableUpdateSettings || mdm.mdm.rosenpassPermissive;
     }
 
     /** Writes the staged settings, reporting a policy refusal as one. */

@@ -181,7 +181,6 @@
 
 
     <string name="advanced_section_presharedkey">Pre-shared key</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Appearance</string>
     <string name="advanced_details">You will only communicate with peers that use the same key.</string>
     <string name="advanced_hint">Add a pre-shared key</string>
@@ -200,9 +199,6 @@
     <string name="troubleshoot_anonymize_strict_description">Also hides private, CGNAT and link-local addresses, peer names and WireGuard keys. Use it outside your organization.</string>
     <string name="troubleshoot_section_logging">Logging</string>
     <string name="troubleshoot_section_debug_bundle">Debug bundle</string>
-    <string name="advanced_rosenpass">Enable Rosenpass</string>
-    <string name="advanced_rosenpass_permissive">Enable Rosenpass permissive mode.</string>
-    <string name="advanced_rosenpass_deprecated">Deprecated: Rosenpass support may be removed in a future release.</string>
     <string name="advanced_title_network_security">Network &amp; Security</string>
 
     <string name="advanced_disable_client_routes">Disable client routes</string>

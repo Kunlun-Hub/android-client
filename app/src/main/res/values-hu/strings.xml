@@ -105,7 +105,6 @@
 
 
     <string name="advanced_section_presharedkey">Pre-shared kulcs</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Megjelenés</string>
     <string name="advanced_details">Csak olyan Peerekkel kommunikál, akik ugyanazt a kulcsot használják.</string>
     <string name="advanced_hint">Pre-shared kulcs hozzáadása</string>
@@ -124,9 +123,6 @@
     <string name="troubleshoot_anonymize_strict_description">A privát, CGNAT és link-local címeket, a peer-neveket és a WireGuard-kulcsokat is elrejti. A szervezeten kívül ezt használja.</string>
     <string name="troubleshoot_section_logging">Naplózás</string>
     <string name="troubleshoot_section_debug_bundle">Hibakeresési csomag</string>
-    <string name="advanced_rosenpass">Rosenpass engedélyezése</string>
-    <string name="advanced_rosenpass_permissive">Rosenpass engedékeny mód engedélyezése.</string>
-    <string name="advanced_rosenpass_deprecated">Elavult: a Rosenpass-támogatás egy jövőbeli kiadásban eltávolításra kerülhet.</string>
     <string name="advanced_title_network_security">Hálózat és biztonság</string>
 
     <string name="advanced_disable_client_routes">Kliens útvonalak letiltása</string>

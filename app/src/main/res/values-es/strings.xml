@@ -105,7 +105,6 @@
 
 
     <string name="advanced_section_presharedkey">Clave precompartida</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Apariencia</string>
     <string name="advanced_details">Solo se comunicará con peers que usen la misma clave.</string>
     <string name="advanced_hint">Añadir una clave precompartida</string>
@@ -124,9 +123,6 @@
     <string name="troubleshoot_anonymize_strict_description">Oculta además las direcciones privadas, CGNAT y de enlace local, los nombres de los peers y las claves WireGuard. Úsalo fuera de tu organización.</string>
     <string name="troubleshoot_section_logging">Registro</string>
     <string name="troubleshoot_section_debug_bundle">Paquete de diagnóstico</string>
-    <string name="advanced_rosenpass">Habilitar Rosenpass</string>
-    <string name="advanced_rosenpass_permissive">Habilitar el modo permisivo de Rosenpass.</string>
-    <string name="advanced_rosenpass_deprecated">Obsoleto: la compatibilidad con Rosenpass podría eliminarse en una versión futura.</string>
     <string name="advanced_title_network_security">Red y seguridad</string>
 
     <string name="advanced_disable_client_routes">Deshabilitar rutas de cliente</string>

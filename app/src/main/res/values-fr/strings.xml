@@ -105,7 +105,6 @@
 
 
     <string name="advanced_section_presharedkey">Clé pré-partagée</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Apparence</string>
     <string name="advanced_details">Vous ne communiquerez qu’avec les pairs utilisant la même clé.</string>
     <string name="advanced_hint">Ajouter une clé pré-partagée</string>
@@ -124,9 +123,6 @@
     <string name="troubleshoot_anonymize_strict_description">Masque aussi les adresses privées, CGNAT et de lien local, les noms des pairs et les clés WireGuard. À utiliser hors de votre organisation.</string>
     <string name="troubleshoot_section_logging">Journalisation</string>
     <string name="troubleshoot_section_debug_bundle">Lot de diagnostic</string>
-    <string name="advanced_rosenpass">Activer Rosenpass</string>
-    <string name="advanced_rosenpass_permissive">Activer le mode permissif de Rosenpass.</string>
-    <string name="advanced_rosenpass_deprecated">Obsolète : la prise en charge de Rosenpass pourrait être supprimée dans une prochaine version.</string>
     <string name="advanced_title_network_security">Réseau et sécurité</string>
 
     <string name="advanced_disable_client_routes">Désactiver les routes client</string>

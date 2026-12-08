@@ -105,7 +105,6 @@
 
 
     <string name="advanced_section_presharedkey">Chiave pre-condivisa</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Aspetto</string>
     <string name="advanced_details">Comunicherà solo con i peer che usano la stessa chiave.</string>
     <string name="advanced_hint">Aggiungi una chiave pre-condivisa</string>
@@ -124,9 +123,6 @@
     <string name="troubleshoot_anonymize_strict_description">Nasconde anche gli indirizzi privati, CGNAT e link-local, i nomi dei peer e le chiavi WireGuard. Usalo fuori dalla tua organizzazione.</string>
     <string name="troubleshoot_section_logging">Registrazione</string>
     <string name="troubleshoot_section_debug_bundle">Pacchetto di debug</string>
-    <string name="advanced_rosenpass">Abilita Rosenpass</string>
-    <string name="advanced_rosenpass_permissive">Abilita la modalità permissiva di Rosenpass.</string>
-    <string name="advanced_rosenpass_deprecated">Deprecato: il supporto a Rosenpass potrebbe essere rimosso in una versione futura.</string>
     <string name="advanced_title_network_security">Rete e sicurezza</string>
 
     <string name="advanced_disable_client_routes">Disabilita route client</string>
