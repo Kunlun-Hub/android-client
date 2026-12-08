@@ -194,5 +194,7 @@ jobs:
             sleep 3
             adb shell run-as io.cloink.client cat shared_prefs/auth_callback_diagnostics.xml > /tmp/oauth-callback.xml
             cat /tmp/oauth-callback.xml
-            grep -F 'accepted' /tmp/oauth-callback.xml
+            adb logcat -d -s NBMainActivity:I '*:S' > /tmp/oauth-log.txt
+            cat /tmp/oauth-log.txt
+            grep -F 'Accepted OAuth callback intent' /tmp/oauth-log.txt
             grep -E 'waiting_for_binder|delivery_attempted|retrying|delivered|failed' /tmp/oauth-callback.xml
