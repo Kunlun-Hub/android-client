@@ -4,7 +4,7 @@
 
 ## 1. 可配置项
 
-所有项都同时支持 Gradle `-P` 参数与同名环境变量；`-P` 优先。
+除 `CLOINK_RELEASE_PUBLIC_KEY`（只注入 Go 核心，见第 3 节）外，所有项都同时支持 Gradle `-P` 参数与同名环境变量；`-P` 优先。
 
 | 名称 | 默认值 | 作用 | BuildConfig 字段 |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@
 | `CLOINK_SERVER_URL` | `https://cloink.4w.ink` | 默认管理服务器地址；同时是第 4 节上传服务的默认来源 | `BuildConfig.CLOINK_SERVER_URL` |
 | `CLOINK_RELEASE_API_URL` | `https://one.4w.ink/api/version-releases/public` | 应用内更新使用的已签名发布清单地址 | `BuildConfig.CLOINK_RELEASE_API_URL` |
 | `CLOINK_DEBUG_UPLOAD_URL` | 空 | 调试包上传服务地址；为空时由 Go 核心从当前管理服务器推导 `${CLOINK_SERVER_URL}/api/debug-bundles/upload-url` | `BuildConfig.CLOINK_DEBUG_UPLOAD_URL` |
+| `CLOINK_RELEASE_PUBLIC_KEY` | 空 | 校验已签名发布清单的 Ed25519 公钥，base64 编码的 SubjectPublicKeyInfo DER；只由 `build-android-lib.sh` 通过 `-X` 注入 Go 核心 | 无（仅 Go 核心） |
 
 `namespace` 固定为 `io.netbird.client`，不随 applicationId 改变；Go 绑定包名固定为 `io.netbird.gomobile`。
 
@@ -87,6 +88,14 @@ CLOINK_RELEASE_API_URL=https://vpn.other.example/api/version-releases/public \
 - `CLOINK_APPLICATION_ID` → WireGuard 套接字目录 `/data/data/<applicationId>/cache/wireguard`，以及 OAuth 回调 scheme `<applicationId>://oauth2/callback`。
 - `CLOINK_SERVER_URL` → `profilemanager.DefaultManagementURL` / `DefaultAdminURL`。
 - `CLOINK_RELEASE_API_URL` → `version.DefaultReleaseAPIURL`。
+- `CLOINK_RELEASE_PUBLIC_KEY` → `version.UpdatePublicKeyBase64`；只有非空时才追加该 `-X`，为空（CI 默认）时完全不注入，Go 核心使用内置公钥。
+
+### 更新清单校验公钥 `CLOINK_RELEASE_PUBLIC_KEY`
+
+- 作用：应用内更新读取 `CLOINK_RELEASE_API_URL` 返回的发布清单，Go 核心用该公钥校验清单签名；签名不符的清单不会被采纳。用于自建部署时，客户端必须持有与该部署一致的公钥，否则无法验证自己的发布清单。
+- 与服务端的关系：它是服务端签名发布清单所用 Ed25519 私钥的公钥。私钥只存在于服务端（cloink-server），公钥随客户端分发；它是公开数据，**不是密钥材料**，可以明文写进工作流输入。
+- 格式：Ed25519 公钥的 SubjectPublicKeyInfo DER（44 字节）做标准 base64（带 `=` 填充，共 60 个字符，以 `MCowBQYDK2VwAyEA` 开头）。生成方式：`openssl pkey -in <private.pem> -pubout -outform DER | base64 -w0`。
+- 注入位置：只进 Go 核心（`build-android-lib.sh` 的 `-ldflags -X`），Java 层没有对应的 BuildConfig 字段；因此**换公钥必须重建 AAR**，与第 3 节其他参数一致。
 
 OAuth 回调的 scheme 在固定版本的 Go 核心里是一个常量。`build-android-lib.sh` 会在 `gomobile bind` 前按本次 `applicationId` 改写 `client/android/login.go` 的 `androidSSORedirectURL`，绑定完成后恢复子模块文件（不改变子模块 pin）；应用 Manifest 使用 `${applicationId}` 注册同一个 scheme。因此**自定义 applicationId 时也必须用相同参数重建 AAR**，否则浏览器回调地址与应用注册的 scheme 不一致。
 
@@ -114,5 +123,31 @@ CLOINK_RELEASE_API_URL=https://vpn.other.example/api/version-releases/public \
 
 ## 5. 签名与 Firebase
 
-- Release 签名沿用上游环境变量：`NETBIRD_UPLOAD_STORE_FILE`、`NETBIRD_UPLOAD_STORE_PASSWORD`、`NETBIRD_UPLOAD_KEY_ALIAS`、`NETBIRD_UPLOAD_KEY_PASSWORD`。
+- Release 签名读取环境变量 `CLOINK_UPLOAD_STORE_FILE`、`CLOINK_UPLOAD_STORE_PASSWORD`、`CLOINK_UPLOAD_KEY_ALIAS`、`CLOINK_UPLOAD_KEY_PASSWORD`；工作流把仓库 secret `GPLAY_KEYSTORE` 解码成 `gplay.keystore` 后，把它的路径写入 `CLOINK_UPLOAD_STORE_FILE`。
 - 仅当 `app/google-services.json` 存在时才启用 Firebase Crashlytics/Analytics；自定义 applicationId 的构建不要写入该文件。
+
+## 6. 发布工作流（`build-release.yml`）手动触发参数
+
+`release` 事件（tag 发布）不读取这些输入，行为与之前一致；手动触发（`workflow_dispatch`）时每个输入都可以留空，留空即沿用默认。
+
+| 输入 | 默认 | 作用 |
+| --- | --- | --- |
+| `application_id` | 空 | 应用包名；为空时为 `io.cloink.client` |
+| `version_name` | 空 | 非空时直接作为本次构建的 versionName 与产物名；为空时沿用原逻辑（`release` 事件取 tag，手动触发取 `<最近 release tag>-snapshot-<短 sha>`） |
+| `server_url` | 空 | 非空时导出为 `CLOINK_SERVER_URL` |
+| `release_api_url` | 空 | 非空时导出为 `CLOINK_RELEASE_API_URL` |
+| `release_public_key` | 空 | 非空时导出为 `CLOINK_RELEASE_PUBLIC_KEY`；base64 的 Ed25519 SubjectPublicKeyInfo DER，公开数据，不是 secret |
+
+导出的环境变量是 job 级环境变量，composite action、`build-android-lib.sh` 与 Gradle 都会读到；versionCode 仍取 `github.run_number + 41`，与输入无关。签名与 Firebase 仍走仓库/环境 secret，工作流文件里不新增任何 secret。
+
+示例（测试环境出包）：
+
+```bash
+gh workflow run build-release.yml \
+  -f version_name=0.6.5-test1 \
+  -f server_url=https://test.example \
+  -f release_api_url=https://test.example/api/version-releases/public \
+  -f release_public_key=MCowBQYDK2VwAyEA...
+```
+
+产物（APK 与 AAB）作为本次运行的 artifact 上传，保留 14 天。
