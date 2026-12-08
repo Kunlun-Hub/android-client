@@ -1,8 +1,5 @@
 package io.netbird.client.ui.settings;
 
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -20,7 +17,6 @@ import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentSettingsBinding;
 import io.netbird.client.tool.MDMBridge;
 import io.netbird.client.tool.MDMRestrictions;
-import io.netbird.client.BuildConfig;
 import io.netbird.client.tool.Profile;
 import io.netbird.client.tool.ProfileManagerWrapper;
 import io.netbird.client.ui.DialogFragments;
@@ -30,7 +26,6 @@ import io.netbird.client.ui.profile.ProfileEditorDialog;
 public class SettingsFragment extends Fragment {
 
     private static final String LOGTAG = "NBSettingsFragment";
-    private static final String DOCS_URL = BuildConfig.CLOINK_SERVER_URL;
 
     private FragmentSettingsBinding binding;
 
@@ -68,18 +63,6 @@ public class SettingsFragment extends Fragment {
 
         binding.rowAbout.setOnClickListener(v ->
                 navController.navigate(R.id.nav_about));
-
-        binding.rowDocumentation.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(DOCS_URL));
-            try {
-                startActivity(intent);
-            } catch (ActivityNotFoundException e) {
-                Log.w(LOGTAG, "No browser available to open documentation URL", e);
-                Toast.makeText(requireContext(),
-                        getString(R.string.settings_no_browser, DOCS_URL),
-                        Toast.LENGTH_LONG).show();
-            }
-        });
 
         setVersionText();
 

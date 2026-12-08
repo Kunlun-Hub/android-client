@@ -23,7 +23,6 @@
     <string name="settings_section_connection">Conexão</string>
     <string name="settings_section_settings">Configurações</string>
     <string name="settings_section_information">Informações</string>
-    <string name="settings_documentation">Documentação</string>
 
     <string name="main_status_disconnected">Desconectado</string>
     <string name="main_status_connecting">Conectando…</string>

@@ -23,7 +23,6 @@
     <string name="settings_section_connection">Подключение</string>
     <string name="settings_section_settings">Настройки</string>
     <string name="settings_section_information">Информация</string>
-    <string name="settings_documentation">Документация</string>
 
     <string name="main_status_disconnected">Отключено</string>
     <string name="main_status_connecting">Подключение…</string>

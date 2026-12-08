@@ -23,7 +23,6 @@
     <string name="settings_section_connection">Kapcsolat</string>
     <string name="settings_section_settings">Beállítások</string>
     <string name="settings_section_information">Információ</string>
-    <string name="settings_documentation">Dokumentáció</string>
 
     <string name="main_status_disconnected">Lecsatlakozva</string>
     <string name="main_status_connecting">Csatlakozás…</string>

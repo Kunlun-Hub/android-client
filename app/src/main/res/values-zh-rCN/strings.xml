@@ -23,7 +23,6 @@
     <string name="settings_section_connection">连接</string>
     <string name="settings_section_settings">设置</string>
     <string name="settings_section_information">信息</string>
-    <string name="settings_documentation">文档</string>
 
     <string name="main_status_disconnected">未连接</string>
     <string name="main_status_connecting">正在连接…</string>
