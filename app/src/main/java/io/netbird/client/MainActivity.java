@@ -572,6 +572,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     @Override
     protected void onPause() {
         super.onPause();
+        UpdateChecker.onPause();
         if (mdmPolicyReceiver != null) {
             unregisterReceiver(mdmPolicyReceiver);
             mdmPolicyReceiver = null;

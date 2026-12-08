@@ -51,6 +51,13 @@ public final class UpdateChecker {
     // Checks are serialized so the startup check and a manual check never call
     // the Go binding at the same time.
     private static final ExecutorService CHECK_EXECUTOR = Executors.newSingleThreadExecutor();
+    // The completion broadcast can still be missed, so while a download is
+    // recorded and the screen is in the foreground the status is re-read.
+    private static final long STATUS_POLL_INTERVAL_MS = 2_000;
+    // Created lazily so the class can be loaded by local unit tests, where the
+    // Android stubs are not available at class-initialization time.
+    private static Handler mainHandler;
+    private static Runnable statusPoll;
 
     // Last successful signed-release check, shared by the startup dialog, the
     // Settings hint and the About page. It is only replaced by a newer
@@ -210,7 +217,13 @@ public final class UpdateChecker {
             }
         }
 
-        resumePendingDownload(context);
+        reconcilePendingDownload(context);
+        startStatusPolling(context);
+    }
+
+    /** Stops the foreground status poll when the screen goes away. */
+    static void onPause() {
+        stopStatusPolling();
     }
 
     private static void showPrompt(Activity activity, Release release) {
@@ -240,24 +253,23 @@ public final class UpdateChecker {
     }
 
     private static void startDownload(Context context, Release release) {
+        // The in-memory flag can be stale if a completion broadcast was missed:
+        // check the recorded request first, so a finished download is verified
+        // and installed instead of being reported as still running.
+        PendingDownload pending = reconcilePendingDownload(context);
+        if (pending == PendingDownload.HANDLED) {
+            return;
+        }
+        if (pending == PendingDownload.RUNNING) {
+            toast(context, R.string.update_download_in_progress);
+            return;
+        }
         if (!DOWNLOADING.compareAndSet(false, true)) {
             toast(context, R.string.update_download_in_progress);
             return;
         }
         try {
             String expectedSha = release.sha256;
-
-            // A previous attempt may have finished but never reached the
-            // installer (the process died, or the installer was dismissed).
-            // Reuse that APK instead of downloading it again.
-            File existing = recordedDownloadFile(context);
-            if (existing != null && existing.isFile() && !expectedSha.isEmpty()
-                    && expectedSha.equalsIgnoreCase(sha256(existing))) {
-                clearDownload(context);
-                installApk(context, existing);
-                DOWNLOADING.set(false);
-                return;
-            }
 
             // DownloadManager owns its destination file. A failed or still
             // running request for the same path makes the next enqueue fail,
@@ -304,35 +316,101 @@ public final class UpdateChecker {
         }
     }
 
-    private static void resumePendingDownload(Context context) {
+    private enum PendingDownload {
+        /** Nothing is recorded; a new attempt may start. */
+        IDLE,
+        /** The recorded request is still running; keep the in-flight flag. */
+        RUNNING,
+        /** A finished download is being verified and installed. */
+        HANDLED
+    }
+
+    /**
+     * Re-reads the recorded DownloadManager request instead of trusting the
+     * in-memory in-flight flag. This is what recovers the app when the
+     * completion broadcast was missed: a finished download is verified and
+     * installed, a failed one is cleared, and only a genuinely running request
+     * keeps the flag set.
+     */
+    private static PendingDownload reconcilePendingDownload(Context context) {
         SharedPreferences prefs = prefs(context);
         long id = prefs.getLong(KEY_DOWNLOAD_ID, -1);
         if (id <= 0) {
-            return;
-        }
-        if (DOWNLOADING.get()) {
-            // The completion receiver (or a running verification) already owns
-            // this attempt.
-            return;
+            DOWNLOADING.set(false);
+            return PendingDownload.IDLE;
         }
         DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         if (manager == null) {
             clearDownload(context);
             DOWNLOADING.set(false);
-            return;
+            return PendingDownload.IDLE;
         }
         DownloadInfo info = downloadInfo(manager, id);
         if (info == null) {
-            // The request is gone from DownloadManager (removed or pruned),
-            // so the recorded attempt can no longer complete.
+            // The request is gone from DownloadManager (removed or pruned). A
+            // complete file recorded alongside it may still be installable.
+            String expectedSha = prefs.getString(KEY_SHA256, "");
+            File target = recordedDownloadFile(context);
+            if (target != null && target.isFile() && !expectedSha.isEmpty()) {
+                DOWNLOADING.set(true);
+                verifyAndInstall(context, target, expectedSha);
+                return PendingDownload.HANDLED;
+            }
+            deleteRecordedFile(context);
             clearDownload(context);
             DOWNLOADING.set(false);
-        } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+            return PendingDownload.IDLE;
+        }
+        if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+            DOWNLOADING.set(true);
             verifyAndInstall(context, recordedDownloadFile(context),
                     prefs.getString(KEY_SHA256, ""));
-        } else if (info.status == DownloadManager.STATUS_FAILED) {
-            failDownload(context, id, info);
+            return PendingDownload.HANDLED;
         }
+        if (info.status == DownloadManager.STATUS_FAILED) {
+            failDownload(context, id, info);
+            return PendingDownload.IDLE;
+        }
+        // PENDING, RUNNING or PAUSED: the request is real, keep blocking retries.
+        DOWNLOADING.set(true);
+        return PendingDownload.RUNNING;
+    }
+
+    private static void startStatusPolling(Context context) {
+        stopStatusPolling();
+        Context appContext = context.getApplicationContext();
+        if (prefs(appContext).getLong(KEY_DOWNLOAD_ID, -1) <= 0 || VERIFYING.get()) {
+            return;
+        }
+        statusPoll = new Runnable() {
+            @Override
+            public void run() {
+                if (statusPoll != this) {
+                    return;
+                }
+                PendingDownload pending = reconcilePendingDownload(appContext);
+                if (pending == PendingDownload.RUNNING && statusPoll == this) {
+                    mainHandler().postDelayed(this, STATUS_POLL_INTERVAL_MS);
+                } else {
+                    statusPoll = null;
+                }
+            }
+        };
+        mainHandler().postDelayed(statusPoll, STATUS_POLL_INTERVAL_MS);
+    }
+
+    private static void stopStatusPolling() {
+        if (statusPoll != null) {
+            mainHandler().removeCallbacks(statusPoll);
+            statusPoll = null;
+        }
+    }
+
+    private static Handler mainHandler() {
+        if (mainHandler == null) {
+            mainHandler = new Handler(Looper.getMainLooper());
+        }
+        return mainHandler;
     }
 
     private static void registerDownloadReceiver(Context context) {
@@ -343,34 +421,23 @@ public final class UpdateChecker {
             @Override
             public void onReceive(Context receiverContext, Intent intent) {
                 long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-                SharedPreferences prefs = prefs(receiverContext);
-                if (id <= 0 || id != prefs.getLong(KEY_DOWNLOAD_ID, -1)) {
+                // Only the id recorded in our own prefs can trigger work, so a
+                // forged broadcast cannot make the app install anything.
+                if (id <= 0 || id != prefs(receiverContext).getLong(KEY_DOWNLOAD_ID, -1)) {
                     return;
                 }
-                String expectedSha = prefs.getString(KEY_SHA256, "");
-                File target = recordedDownloadFile(receiverContext);
-                DownloadManager manager = (DownloadManager) receiverContext.getSystemService(Context.DOWNLOAD_SERVICE);
-                if (manager == null) {
-                    clearDownload(receiverContext);
-                    DOWNLOADING.set(false);
-                    return;
-                }
-                DownloadInfo info = downloadInfo(manager, id);
-                if (info == null) {
-                    clearDownload(receiverContext);
-                    DOWNLOADING.set(false);
-                } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
-                    verifyAndInstall(receiverContext, target, expectedSha);
-                } else if (info.status == DownloadManager.STATUS_FAILED) {
-                    failDownload(receiverContext, id, info);
-                }
+                reconcilePendingDownload(receiverContext);
             }
         };
+        // DownloadManager runs in another app/UID. On Android 14+ the platform
+        // silently drops broadcasts from other apps to a RECEIVER_NOT_EXPORTED
+        // runtime receiver, so the completion would never arrive. Exporting is
+        // safe: the handler acts only on the id stored in our prefs.
         ContextCompat.registerReceiver(
                 context,
                 receiver,
                 new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                ContextCompat.RECEIVER_NOT_EXPORTED);
+                ContextCompat.RECEIVER_EXPORTED);
     }
 
     private static void verifyAndInstall(Context context, File target, String expectedSha) {
