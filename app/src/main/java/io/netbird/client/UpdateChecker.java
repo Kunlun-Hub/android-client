@@ -327,6 +327,7 @@ public final class UpdateChecker {
             clearDownload(context);
             DOWNLOADING.set(false);
         } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+            DOWNLOADING.set(true);
             verifyAndInstall(context, recordedDownloadFile(context),
                     prefs.getString(KEY_SHA256, ""));
         } else if (info.status == DownloadManager.STATUS_FAILED) {
@@ -359,6 +360,7 @@ public final class UpdateChecker {
                     clearDownload(receiverContext);
                     DOWNLOADING.set(false);
                 } else if (info.status == DownloadManager.STATUS_SUCCESSFUL) {
+                    DOWNLOADING.set(true);
                     verifyAndInstall(receiverContext, target, expectedSha);
                 } else if (info.status == DownloadManager.STATUS_FAILED) {
                     failDownload(receiverContext, id, info);
@@ -584,13 +586,14 @@ public final class UpdateChecker {
         if (files == null) {
             return;
         }
-        // Keep the APK for the version installed right now: an open package
-        // installer may still read from it. Every other update file is left
-        // over from an abandoned attempt (attempts use unique names).
-        String current = safeVersion(currentVersion);
+        // Files are named for the release they contain, so after an update has
+        // been installed the APK for the running version is the one the
+        // installer just consumed. A pending rebuild of the same versionName
+        // carries a fourth segment and does not match this prefix.
+        String prefix = "cloink-" + safeVersion(currentVersion);
         for (File file : files) {
             String name = file.getName();
-            if (name.startsWith("cloink-") && name.endsWith(".apk") && !name.contains(current)) {
+            if (name.equals(prefix + ".apk") || name.startsWith(prefix + "-")) {
                 deleteFile(file);
             }
         }
