@@ -1,23 +1,33 @@
 name: build release
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Existing release tag to build and upload"
-        required: true
-        type: string
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      application_id:
+        description: 'Application ID to build under, e.g. io.cloink.client.private for a private Managed Google Play app. Leave empty for io.cloink.client.'
+        required: false
+        default: ''
+      version_name:
+        description: 'Version name for this build, e.g. 0.6.5-test1. Leave empty to derive it from the nearest release tag.'
+        required: false
+        default: ''
+      server_url:
+        description: 'Management server URL for this deployment, e.g. https://test.example. Leave empty for the default.'
+        required: false
+        default: ''
+      release_api_url:
+        description: 'Signed release manifest URL for this deployment, e.g. https://test.example/api/version-releases/public. Leave empty for the default.'
+        required: false
+        default: ''
+      release_public_key:
+        description: 'Base64 of the Ed25519 SubjectPublicKeyInfo DER that verifies the release manifest (public data, not a secret). Leave empty to use the core default.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
-  # Needed to read the run counts the version code is derived from.
-  actions: read
-
-concurrency:
-  group: android-version-code-lock
-  cancel-in-progress: true
 
 jobs:
   build-release:
@@ -27,7 +37,13 @@ jobs:
       CLOINK_UPLOAD_KEY_ALIAS: ${{ secrets.CLOINK_UPLOAD_KEY_ALIAS }}
       CLOINK_UPLOAD_KEY_PASSWORD: ${{ secrets.CLOINK_UPLOAD_KEY_PASSWORD }}
       CLOINK_UPLOAD_STORE_PASSWORD: ${{ secrets.CLOINK_UPLOAD_STORE_PASSWORD }}
-      GOOGLE_JSON: ${{ secrets.GOOGLE_JSON }}
+      NETBIRD_APPLICATION_ID: ${{ inputs.application_id }}
+      # Empty on a published release and on a manual run that leaves them
+      # blank: build-android-lib.sh and Gradle both fall back to their own
+      # defaults for a blank value, so the public build is unaffected.
+      CLOINK_SERVER_URL: ${{ inputs.server_url }}
+      CLOINK_RELEASE_API_URL: ${{ inputs.release_api_url }}
+      CLOINK_RELEASE_PUBLIC_KEY: ${{ inputs.release_public_key }}
     outputs:
       apk_path: ${{ steps.build.outputs.apk_path }}
       bundle_path: ${{ steps.build.outputs.bundle_path }}
@@ -35,80 +51,102 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          # git describe below needs the tags and the history down to the
+          # nearest release tag; the default shallow clone carries neither.
+          fetch-depth: 0
           submodules: recursive
 
-      - name: Get version
+      # A published release is named after its tag. A manual run is a snapshot:
+      # its name reaches the management server as the peer's ui_version and is
+      # shown on the app's about screen, so it has to say at a glance that this
+      # build was signed and handed out rather than released. build-debug.yml
+      # already claims the ci- prefix, and sharing it would make an unsigned PR
+      # build and a signed hand-out indistinguishable in the peer list.
+      # The snapshot tag is the nearest release tag in the commit's ancestry, so
+      # once a new release is tagged, later snapshots pick it up on their own.
+      # If describe finds no tag the step fails instead of minting a bare name.
+      # A manual run may name the build itself instead: a per-deployment build
+      # goes out under a name the deployment chose, not one derived from tags.
+      - name: Get version name
         id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          TAG_NAME="${{ github.event.release.tag_name || inputs.version }}"
-          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::invalid release version: '$TAG_NAME'"
-            exit 1
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+          elif [ "${{ github.event_name }}" = "release" ]; then
+            VERSION_NAME="$RELEASE_TAG"
+          else
+            BASE_TAG=$(git describe --tags --abbrev=0)
+            SHORT_GIT_SHA=$(git rev-parse --short HEAD)
+            VERSION_NAME="${BASE_TAG}-snapshot-${SHORT_GIT_SHA}"
           fi
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-          echo "version_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "Version name: $VERSION_NAME"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Write google-services.json
-        if: ${{ env.GOOGLE_JSON != '' }}
+      # Releases and snapshots feed the same Play Store listing, so both run in
+      # this one workflow and take their version code from its run number. That
+      # number is handed to the run by GitHub and only ever grows, whichever
+      # branch, tag or trigger started it; counting the runs the API still lists
+      # does not, because old runs drop out of that list and the count shrinks.
+      # Renaming this file resets the run number, which would send version codes
+      # backwards. Re-running a run keeps its number, so a build that already
+      # reached the Play Store has to be repeated as a new run.
+      - name: Compute version code
+        id: version_code
         run: |
-          echo "$GOOGLE_JSON" | base64 -d > app/google-services.json
+          version_code=$((${{ github.run_number }} + 41))
+          echo "Run number: ${{ github.run_number }} -> version_code=$version_code"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+
+      # Firebase is optional for Cloink builds. The file only enables the
+      # Google Services plugin when it exists, so an absent or empty secret
+      # leaves Crashlytics/Analytics out instead of failing the build for a
+      # package the bundled configuration does not register.
+      - name: Write google-services.json
+        if: ${{ !inputs.application_id }}
+        env:
+          GOOGLE_JSON: ${{ secrets.CLOINK_GOOGLE_JSON }}
+        run: |
+          if [ -n "$GOOGLE_JSON" ]; then
+            echo "$GOOGLE_JSON" | base64 -d > app/google-services.json
+          fi
 
       - name: Write keystore file
         run: |
           echo "${{ secrets.GPLAY_KEYSTORE }}" | base64 -d > gplay.keystore
-          echo "CLOINK_UPLOAD_STORE_FILE=$GITHUB_WORKSPACE/gplay.keystore" >> $GITHUB_ENV
-
-      # Must stay identical to the Compute version code step in the sibling
-      # workflow. build-release.yml and build-snapshot.yml feed the same Play
-      # Store listing, so they have to draw from one shared counter; a
-      # github.run_number sees only its own workflow's runs and would hand out a
-      # code the other already used. The concurrency group above keeps the two
-      # from computing at once. Renaming either workflow file resets the count
-      # GitHub keeps for it, which would send version codes backwards.
-      #
-      # A 404 means the workflow has never run and is not on the default branch
-      # yet, which is a true zero. Any other failure aborts the build: falling
-      # back to zero would mint a version code below already-published ones.
-      - name: Compute version code
-        id: version_code
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          count_runs() {
-            local runs
-            if runs=$(gh api "repos/${{ github.repository }}/actions/workflows/$1/runs?per_page=1" --jq '.total_count' 2>gh_err.txt); then
-              if ! [[ "$runs" =~ ^[0-9]+$ ]]; then
-                echo "::error::unexpected run count for $1: '$runs'" >&2
-                return 1
-              fi
-              echo "$runs"
-            elif grep -q 'HTTP 404' gh_err.txt; then
-              echo 0
-            else
-              echo "::error::failed to fetch run count for $1: $(cat gh_err.txt)" >&2
-              return 1
-            fi
-          }
-          release_runs=$(count_runs build-release.yml)
-          snapshot_runs=$(count_runs build-snapshot.yml)
-          version_code=$((release_runs + snapshot_runs + 40))
-          echo "Release runs: $release_runs, snapshot runs: $snapshot_runs -> version_code=$version_code"
-          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "CLOINK_UPLOAD_STORE_FILE=$GITHUB_WORKSPACE/gplay.keystore" >> "$GITHUB_ENV"
 
       - name: Build Android
         id: build
         uses: ./.github/actions/build-android
+        env:
+          # The Go core reports this to the management server and in debug
+          # bundles, so it must be the version we actually built rather than
+          # one derived from tags in this fork. The composite action and
+          # build-android-lib.sh inherit the step environment.
+          CLOINK_VERSION: ${{ steps.version.outputs.version_name }}
         with:
           version_name: ${{ steps.version.outputs.version_name }}
           version_code: ${{ steps.version_code.outputs.version_code }}
           build_type: release
 
       - name: Upload files to existing release
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          gh release upload "${{ steps.version.outputs.tag_name }}" \
-            "${{ steps.build.outputs.apk_path }}" \
-            "${{ steps.build.outputs.bundle_path }}" \
-            --repo "${{ github.repository }}" \
-            --clobber
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            ${{ steps.build.outputs.apk_path }}
+            ${{ steps.build.outputs.bundle_path }}
+          tag_name: ${{ github.event.release.tag_name }}
+
+      - name: Upload build artifacts
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.version_name }}
+          path: |
+            ${{ steps.build.outputs.apk_path }}
+            ${{ steps.build.outputs.bundle_path }}
+          retention-days: 14

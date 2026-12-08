@@ -2,8 +2,6 @@ val hasGoogleServicesJson = rootProject.file("app/google-services.json").exists(
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
 }
 
 if (hasGoogleServicesJson) {
@@ -18,6 +16,22 @@ fun getPropertyOrEnv(propertyName: String, envName: String = propertyName): Stri
         System.getenv(envName)
     }
 }
+
+fun getConfigValue(propertyName: String, default: String): String =
+    getPropertyOrEnv(propertyName)?.takeIf { it.isNotBlank() } ?: default
+
+// Cloink build configuration. The same application source is packaged for
+// several deployments, so every endpoint and the application ID are supplied
+// at build time instead of being compiled into the Java code.
+val cloinkApplicationId = getPropertyOrEnv("CLOINK_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+    ?: getPropertyOrEnv("NETBIRD_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+    ?: "io.cloink.client"
+val cloinkServerUrl = getConfigValue("CLOINK_SERVER_URL", "https://cloink.4w.ink")
+val cloinkReleaseApiUrl = getConfigValue(
+    "CLOINK_RELEASE_API_URL",
+    "https://one.4w.ink/api/version-releases/public"
+)
+val cloinkDebugUploadUrl = getConfigValue("CLOINK_DEBUG_UPLOAD_URL", "")
 
 android {
     signingConfigs {
@@ -36,15 +50,20 @@ android {
         }
     }
 
-    namespace = "io.cloink.client"
+    namespace = "io.netbird.client"
     compileSdk = rootProject.extra["compileSdkVersion"] as Int
 
     defaultConfig {
-        applicationId = "io.cloink.client"
+        applicationId = cloinkApplicationId
         minSdk = rootProject.extra["minSdkVersion"] as Int
         targetSdk = rootProject.extra["targetSdkVersion"] as Int
         versionCode = rootProject.extra["appVersionCode"] as Int
         versionName = rootProject.extra["appVersionName"] as String
+
+        buildConfigField("String", "CLOINK_APPLICATION_ID", "\"$cloinkApplicationId\"")
+        buildConfigField("String", "CLOINK_SERVER_URL", "\"$cloinkServerUrl\"")
+        buildConfigField("String", "CLOINK_RELEASE_API_URL", "\"$cloinkReleaseApiUrl\"")
+        buildConfigField("String", "CLOINK_DEBUG_UPLOAD_URL", "\"$cloinkDebugUploadUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["timeout_msec"] = "3600000"
@@ -65,13 +84,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-        jvmTarget = "11"
-    }
-
     buildFeatures {
         viewBinding = true
-        compose = true
+        buildConfig = true
     }
 }
 
@@ -80,28 +95,16 @@ dependencies {
     implementation(project(":gomobile"))
     implementation(libs.appcompat)
     implementation(libs.material)
+    implementation(libs.constraintlayout)
     implementation(libs.lifecycle.livedata.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.navigation.fragment)
     implementation(libs.navigation.ui)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.core)
-    implementation(libs.activity.compose)
-    implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.lifecycle.livedata.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
-    debugImplementation(libs.compose.ui.tooling)
-    debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.uiautomator)
     androidTestImplementation(libs.test.rules)
-    androidTestImplementation(platform(libs.compose.bom))
-    androidTestImplementation(libs.compose.ui.test.junit4)
     implementation(libs.browser)  // Added for CustomTabsIntent
     implementation(libs.zxing)
 

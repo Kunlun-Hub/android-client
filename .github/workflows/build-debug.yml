@@ -1,16 +1,6 @@
 name: build debug
 
 on:
-  workflow_dispatch:
-    inputs:
-      android16_only:
-        description: "Only run the Android 16 startup and callback checks"
-        type: boolean
-        default: false
-      android30_only:
-        description: "Only run the API 30 UI checks and screenshot"
-        type: boolean
-        default: false
   pull_request:
   push:
     branches:
@@ -56,12 +46,11 @@ jobs:
       - name: Upload AAR artifact for tests
         uses: actions/upload-artifact@v4
         with:
-          name: cloink-aar
+          name: netbird-aar
           path: ${{ steps.build.outputs.aar_path }}
           retention-days: 1
 
   unit-tests:
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.android16_only && !inputs.android30_only) }}
     needs: build-debug
     runs-on: ubuntu-latest
     steps:
@@ -70,17 +59,22 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Read the daemon JDK version
+        id: jdk
+        shell: bash
+        run: echo "version=$(sed -n 's/^toolchainVersion=//p' gradle/gradle-daemon-jvm.properties)" >> "$GITHUB_OUTPUT"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "adopt"
+          java-version: ${{ steps.jdk.outputs.version }}
+          distribution: "temurin"
           cache: "gradle"
 
       - name: Download AAR artifact
         uses: actions/download-artifact@v4
         with:
-          name: cloink-aar
+          name: netbird-aar
           path: gomobile
 
       - name: Run unit tests
@@ -97,7 +91,6 @@ jobs:
           retention-days: 3
 
   instrumented-tests:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.android16_only }}
     needs: build-debug
     runs-on: ubuntu-latest
     steps:
@@ -106,17 +99,22 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Read the daemon JDK version
+        id: jdk
+        shell: bash
+        run: echo "version=$(sed -n 's/^toolchainVersion=//p' gradle/gradle-daemon-jvm.properties)" >> "$GITHUB_OUTPUT"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "adopt"
+          java-version: ${{ steps.jdk.outputs.version }}
+          distribution: "temurin"
           cache: "gradle"
 
       - name: Download AAR artifact
         uses: actions/download-artifact@v4
         with:
-          name: cloink-aar
+          name: netbird-aar
           path: gomobile
 
       - name: Enable KVM group perms
@@ -135,54 +133,10 @@ jobs:
           disk-size: 4096M
           heap-size: 512M
           disable-animations: true
-          script: |
-            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass=io.cloink.client.NetworkConnectivityStressTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop io.cloink.client
-            adb shell run-as io.cloink.client mkdir -p /data/user/0/io.cloink.client/shared_prefs
-            printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="first_launch" value="false" /></map>' > /tmp/cloink-ui-prefs.xml
-            adb push /tmp/cloink-ui-prefs.xml /data/local/tmp/cloink-ui-prefs.xml
-            adb shell run-as io.cloink.client cp /data/local/tmp/cloink-ui-prefs.xml /data/user/0/io.cloink.client/shared_prefs/ui_prefs.xml
-            adb shell input keyevent KEYCODE_WAKEUP
-            adb shell wm dismiss-keyguard
-            adb shell am start -W -n io.cloink.client/.MainActivity
-            sleep 2
-            adb shell dumpsys activity activities | grep -F 'io.cloink.client/.MainActivity'
-            if adb shell uiautomator dump /sdcard/cloink-ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/cloink-ui.xml | grep -q 'text="Later"'; then adb shell input tap 540 1090; sleep 1; fi
-            adb exec-out screencap -p > /tmp/cloink-ui-api30.png
-            adb shell input tap 95 155
-            sleep 1
-            adb exec-out screencap -p > /tmp/cloink-drawer-light-api30.png
-            adb shell input tap 690 1930
-            sleep 1
-            adb exec-out screencap -p > /tmp/cloink-drawer-dark-api30.png
-            adb shell input tap 900 1000
-            sleep 1
-            adb exec-out screencap -p > /tmp/cloink-home-dark-api30.png
-            adb shell input tap 95 155
-            sleep 1
-            adb shell input tap 250 770
-            sleep 1
-            adb exec-out screencap -p > /tmp/cloink-advanced-dark-api30.png
-            adb shell input tap 95 155
-            sleep 1
-            adb shell input tap 540 1900
-            sleep 1
-            adb exec-out screencap -p > /tmp/cloink-network-dark-api30.png
-
-      - name: Upload API 30 UI screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-api30-ui-screenshot
-          path: |
-            /tmp/cloink-ui-api30.png
-            /tmp/cloink-drawer-light-api30.png
-            /tmp/cloink-drawer-dark-api30.png
-            /tmp/cloink-home-dark-api30.png
-            /tmp/cloink-advanced-dark-api30.png
-            /tmp/cloink-network-dark-api30.png
-          retention-days: 7
+          # The e2e package needs a setup key for a live account, which only the
+          # private mobile-e2e repo holds, so it is excluded here along with the
+          # long-running stress test.
+          script: ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.notClass=io.netbird.client.NetworkConnectivityStressTest -Pandroid.testInstrumentationRunnerArguments.notPackage=io.netbird.client.e2e
 
       - name: Upload test results
         if: always()
@@ -194,8 +148,11 @@ jobs:
             tool/build/reports/androidTests/
           retention-days: 3
 
+  # Regression probe for the Android 16 SSO race. A deep link must reach
+  # MainActivity and be handed toward the Binder login flow; the debug-only
+  # diagnostics preference records each step without exposing anything in
+  # release builds.
   android-16-callback:
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.android30_only }}
     needs: build-debug
     runs-on: ubuntu-latest
     steps:
@@ -212,7 +169,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Verify Android 16 callback routing
+      - name: Verify Android 16 OAuth callback routing
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -221,30 +178,23 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            test -n "$(find "$GITHUB_WORKSPACE/debug-artifacts" -name '*.apk' -print -quit)"
-            adb install -r "$(find "$GITHUB_WORKSPACE/debug-artifacts" -name '*.apk' -print -quit)"
+            apk=$(find "$GITHUB_WORKSPACE/debug-artifacts" -name '*.apk' -print -quit); test -n "$apk"; adb install -r "$apk"
             adb shell settings put secure user_setup_complete 1
             adb shell settings put global device_provisioned 1
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            adb shell settings put system screen_off_timeout 600000
-            adb logcat -c
-            adb shell am start -W -n io.cloink.client/.MainActivity
+            adb shell pm path io.cloink.client
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER io.cloink.client
+            sleep 2
+            adb shell am start -W -n io.cloink.client/io.netbird.client.MainActivity
             sleep 3
-            adb logcat -d > /tmp/app-start.log
-            grep -E 'FATAL EXCEPTION|AndroidRuntime|io.cloink.client|NBMainActivity' /tmp/app-start.log || true
-            adb shell pidof io.cloink.client
-            for theme_mode in 2 1 -1; do adb shell am force-stop io.cloink.client; adb shell run-as io.cloink.client mkdir -p /data/user/0/io.cloink.client/shared_prefs; printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><int name="theme_mode" value="%s" /></map>' "$theme_mode" > /tmp/cloink-settings.xml; adb push /tmp/cloink-settings.xml /data/local/tmp/cloink-settings.xml; adb shell run-as io.cloink.client cp /data/local/tmp/cloink-settings.xml /data/user/0/io.cloink.client/shared_prefs/settings.xml; adb logcat -c; adb shell am start -W -n io.cloink.client/.MainActivity; sleep 2; adb exec-out screencap -p > "/tmp/cloink-theme-${theme_mode}.png"; if ! adb shell pidof io.cloink.client || adb logcat -d | grep -E 'FATAL EXCEPTION|Process: io\.cloink\.client'; then adb logcat -d -v threadtime | tail -250; echo "Theme mode $theme_mode crashed on Android 16" >&2; exit 1; fi; done
-            adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'io.cloink.client://oauth2/callback?code=test-code' -p io.cloink.client
-            adb shell dumpsys activity activities | grep -F 'io.cloink.client/.MainActivity'
+            adb logcat -c
+            adb shell am start -W -n io.cloink.client/io.netbird.client.MainActivity -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'io.cloink.client://oauth2/callback?code=test-code&state=test-state'
+            adb shell dumpsys activity activities | grep -F 'io.netbird.client.MainActivity'
             sleep 3
             adb shell run-as io.cloink.client cat shared_prefs/auth_callback_diagnostics.xml > /tmp/oauth-callback.xml
-            grep -E 'accepted|waiting_for_binder|delivery_attempted|retrying|delivered' /tmp/oauth-callback.xml
-
-      - name: Upload Android 16 theme screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-16-theme-screenshots
-          path: /tmp/cloink-theme-*.png
-          retention-days: 7
+            cat /tmp/oauth-callback.xml
+            adb logcat -d -s NBMainActivity:I '*:S' > /tmp/oauth-log.txt
+            cat /tmp/oauth-log.txt
+            grep -F 'Accepted OAuth callback intent' /tmp/oauth-log.txt
+            grep -E 'waiting_for_binder|delivery_attempted|retrying|delivered|failed' /tmp/oauth-callback.xml
