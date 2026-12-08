@@ -9,6 +9,22 @@ on:
         description: 'Application ID to build under, e.g. io.cloink.client.private for a private Managed Google Play app. Leave empty for io.cloink.client.'
         required: false
         default: ''
+      version_name:
+        description: 'Version name for this build, e.g. 0.6.5-test1. Leave empty to derive it from the nearest release tag.'
+        required: false
+        default: ''
+      server_url:
+        description: 'Management server URL for this deployment, e.g. https://test.example. Leave empty for the default.'
+        required: false
+        default: ''
+      release_api_url:
+        description: 'Signed release manifest URL for this deployment, e.g. https://test.example/api/version-releases/public. Leave empty for the default.'
+        required: false
+        default: ''
+      release_public_key:
+        description: 'Base64 of the Ed25519 SubjectPublicKeyInfo DER that verifies the release manifest (public data, not a secret). Leave empty to use the core default.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -18,10 +34,16 @@ jobs:
     runs-on: ubuntu-latest
     environment: android-release
     env:
-      NETBIRD_UPLOAD_KEY_ALIAS: ${{ secrets.NETBIRD_UPLOAD_KEY_ALIAS }}
-      NETBIRD_UPLOAD_KEY_PASSWORD: ${{ secrets.NETBIRD_UPLOAD_KEY_PASSWORD }}
-      NETBIRD_UPLOAD_STORE_PASSWORD: ${{ secrets.NETBIRD_UPLOAD_STORE_PASSWORD }}
+      CLOINK_UPLOAD_KEY_ALIAS: ${{ secrets.CLOINK_UPLOAD_KEY_ALIAS }}
+      CLOINK_UPLOAD_KEY_PASSWORD: ${{ secrets.CLOINK_UPLOAD_KEY_PASSWORD }}
+      CLOINK_UPLOAD_STORE_PASSWORD: ${{ secrets.CLOINK_UPLOAD_STORE_PASSWORD }}
       NETBIRD_APPLICATION_ID: ${{ inputs.application_id }}
+      # Empty on a published release and on a manual run that leaves them
+      # blank: build-android-lib.sh and Gradle both fall back to their own
+      # defaults for a blank value, so the public build is unaffected.
+      CLOINK_SERVER_URL: ${{ inputs.server_url }}
+      CLOINK_RELEASE_API_URL: ${{ inputs.release_api_url }}
+      CLOINK_RELEASE_PUBLIC_KEY: ${{ inputs.release_public_key }}
     outputs:
       apk_path: ${{ steps.build.outputs.apk_path }}
       bundle_path: ${{ steps.build.outputs.bundle_path }}
@@ -43,12 +65,17 @@ jobs:
       # The snapshot tag is the nearest release tag in the commit's ancestry, so
       # once a new release is tagged, later snapshots pick it up on their own.
       # If describe finds no tag the step fails instead of minting a bare name.
+      # A manual run may name the build itself instead: a per-deployment build
+      # goes out under a name the deployment chose, not one derived from tags.
       - name: Get version name
         id: version
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_NAME="$INPUT_VERSION_NAME"
+          elif [ "${{ github.event_name }}" = "release" ]; then
             VERSION_NAME="$RELEASE_TAG"
           else
             BASE_TAG=$(git describe --tags --abbrev=0)
@@ -89,7 +116,7 @@ jobs:
       - name: Write keystore file
         run: |
           echo "${{ secrets.GPLAY_KEYSTORE }}" | base64 -d > gplay.keystore
-          echo "NETBIRD_UPLOAD_STORE_FILE=$GITHUB_WORKSPACE/gplay.keystore" >> "$GITHUB_ENV"
+          echo "CLOINK_UPLOAD_STORE_FILE=$GITHUB_WORKSPACE/gplay.keystore" >> "$GITHUB_ENV"
 
       - name: Build Android
         id: build

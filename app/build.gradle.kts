@@ -36,10 +36,10 @@ val cloinkDebugUploadUrl = getConfigValue("CLOINK_DEBUG_UPLOAD_URL", "")
 android {
     signingConfigs {
         create("release") {
-            val storeFile = getPropertyOrEnv("NETBIRD_UPLOAD_STORE_FILE")
-            val storePassword = getPropertyOrEnv("NETBIRD_UPLOAD_STORE_PASSWORD")
-            val keyAlias = getPropertyOrEnv("NETBIRD_UPLOAD_KEY_ALIAS")
-            val keyPassword = getPropertyOrEnv("NETBIRD_UPLOAD_KEY_PASSWORD")
+            val storeFile = getPropertyOrEnv("CLOINK_UPLOAD_STORE_FILE")
+            val storePassword = getPropertyOrEnv("CLOINK_UPLOAD_STORE_PASSWORD")
+            val keyAlias = getPropertyOrEnv("CLOINK_UPLOAD_KEY_ALIAS")
+            val keyPassword = getPropertyOrEnv("CLOINK_UPLOAD_KEY_PASSWORD")
 
             if (storeFile != null) {
                 this.storeFile = file(storeFile)
