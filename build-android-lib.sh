@@ -174,12 +174,16 @@ echo "Using version: $version"
 cloink_application_id="${CLOINK_APPLICATION_ID:-${NETBIRD_APPLICATION_ID:-io.cloink.client}}"
 cloink_server_url="${CLOINK_SERVER_URL:-}"
 cloink_release_api_url="${CLOINK_RELEASE_API_URL:-}"
+cloink_release_public_key="${CLOINK_RELEASE_PUBLIC_KEY:-}"
 echo "Application ID: $cloink_application_id"
 if [ -n "$cloink_server_url" ]; then
   echo "Management URL: $cloink_server_url"
 fi
 if [ -n "$cloink_release_api_url" ]; then
   echo "Release API URL: $cloink_release_api_url"
+fi
+if [ -n "$cloink_release_public_key" ]; then
+  echo "Release public key: $cloink_release_public_key"
 fi
 
 # The pinned Android core hardcodes the OAuth redirect in a const. Rewrite it
@@ -224,6 +228,9 @@ if [ -n "$cloink_server_url" ]; then
 fi
 if [ -n "$cloink_release_api_url" ]; then
   ldflags="$ldflags -X github.com/netbirdio/netbird/version.DefaultReleaseAPIURL=$cloink_release_api_url"
+fi
+if [ -n "$cloink_release_public_key" ]; then
+  ldflags="$ldflags -X github.com/netbirdio/netbird/version.UpdatePublicKeyBase64=$cloink_release_public_key"
 fi
 
 CGO_ENABLED=0 gomobile bind \
