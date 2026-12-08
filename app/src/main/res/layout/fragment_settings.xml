@@ -311,9 +311,21 @@
                 android:textColor="@color/nb_txt"
                 android:textSize="16sp" />
 
+            <TextView
+                android:id="@+id/about_update_hint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/update_hint_available"
+                android:textColor="@color/nb_orange"
+                android:textSize="14sp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
             <ImageView
                 android:layout_width="20dp"
                 android:layout_height="20dp"
+                android:layout_marginStart="8dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_chevron_right"
                 app:tint="@color/nb_txt_light" />

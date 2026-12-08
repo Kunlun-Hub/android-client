@@ -324,4 +324,17 @@
     <string name="mdm_managed_setting_keys">Эта настройка управляется вашей организацией и не может быть изменена. (%s)</string>
     <string name="mdm_routes_managed">Сетевые маршруты управляются вашей организацией</string>
     <string name="mdm_policy_applied">Конфигурация Cloink обновлена ИТ-политикой.</string>
+
+    <!-- Updater -->
+    <string name="update_hint_available">Доступно обновление</string>
+    <string name="update_about_available">Доступна версия %1$s</string>
+    <string name="update_about_up_to_date">Обновлено</string>
+    <string name="update_about_unknown">Состояние обновления ещё не проверено</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_check_failed">Не удалось проверить обновления. Повторите попытку.</string>
+    <string name="update_action">Обновить</string>
+    <string name="update_download_in_progress">Обновление уже загружается.</string>
+    <string name="update_download_network_failed">Не удалось загрузить обновление (ошибка сети). Проверьте подключение и повторите попытку.</string>
+    <string name="update_download_file_failed">Не удалось загрузить обновление (ошибка хранилища). Освободите место и повторите попытку.</string>
 </resources>

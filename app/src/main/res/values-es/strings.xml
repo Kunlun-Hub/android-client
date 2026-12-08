@@ -318,4 +318,17 @@
     <string name="mdm_managed_setting_keys">Esta configuración está gestionada por su organización y no se puede cambiar. (%s)</string>
     <string name="mdm_routes_managed">Las rutas de red están gestionadas por su organización</string>
     <string name="mdm_policy_applied">La configuración de Cloink se actualizó según su política de TI.</string>
+
+    <!-- Updater -->
+    <string name="update_hint_available">Actualización disponible</string>
+    <string name="update_about_available">La versión %1$s está disponible</string>
+    <string name="update_about_up_to_date">Todo actualizado</string>
+    <string name="update_about_unknown">Estado de actualización aún no comprobado</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_check_failed">No se pudo buscar actualizaciones. Inténtalo de nuevo.</string>
+    <string name="update_action">Actualizar</string>
+    <string name="update_download_in_progress">Ya se está descargando una actualización.</string>
+    <string name="update_download_network_failed">La descarga de la actualización falló (error de red). Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="update_download_file_failed">La descarga de la actualización falló (error de almacenamiento). Libera espacio e inténtalo de nuevo.</string>
 </resources>

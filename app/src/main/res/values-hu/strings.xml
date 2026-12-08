@@ -315,4 +315,17 @@
     <string name="mdm_managed_setting_keys">Ezt a beállítást a szervezete kezeli, ezért nem módosítható. (%s)</string>
     <string name="mdm_routes_managed">A hálózati útvonalakat a szervezete kezeli</string>
     <string name="mdm_policy_applied">A Cloink beállításait az informatikai szabályzat frissítette.</string>
+
+    <!-- Updater -->
+    <string name="update_hint_available">Frissítés érhető el</string>
+    <string name="update_about_available">A(z) %1$s verzió elérhető</string>
+    <string name="update_about_up_to_date">Naprakész</string>
+    <string name="update_about_unknown">A frissítés állapota még nincs ellenőrizve</string>
+    <string name="update_check">Frissítések keresése</string>
+    <string name="update_checking">Frissítések keresése…</string>
+    <string name="update_check_failed">Nem sikerült ellenőrizni a frissítéseket. Kérjük, próbálja újra.</string>
+    <string name="update_action">Frissítés</string>
+    <string name="update_download_in_progress">Már folyamatban van egy frissítés letöltése.</string>
+    <string name="update_download_network_failed">A frissítés letöltése sikertelen (hálózati hiba). Ellenőrizze a kapcsolatot, és próbálja újra.</string>
+    <string name="update_download_file_failed">A frissítés letöltése sikertelen (tárolási hiba). Szabadítson fel helyet, és próbálja újra.</string>
 </resources>

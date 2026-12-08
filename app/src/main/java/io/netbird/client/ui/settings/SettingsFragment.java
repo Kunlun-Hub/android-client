@@ -14,6 +14,7 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 
 import io.netbird.client.R;
+import io.netbird.client.UpdateChecker;
 import io.netbird.client.databinding.FragmentSettingsBinding;
 import io.netbird.client.tool.MDMBridge;
 import io.netbird.client.tool.MDMRestrictions;
@@ -28,6 +29,8 @@ public class SettingsFragment extends Fragment {
     private static final String LOGTAG = "NBSettingsFragment";
 
     private FragmentSettingsBinding binding;
+    private final UpdateChecker.StateListener updateStateListener =
+            state -> updateAboutHint();
 
     @Nullable
     @Override
@@ -97,6 +100,14 @@ public class SettingsFragment extends Fragment {
         super.onResume();
         updateActiveProfileName();
         binding.currentLanguageName.setText(LanguagePickerSheet.currentLanguageLabel(requireContext()));
+        UpdateChecker.addStateListener(updateStateListener);
+        updateAboutHint();
+    }
+
+    @Override
+    public void onPause() {
+        UpdateChecker.removeStateListener(updateStateListener);
+        super.onPause();
     }
 
     @Override
@@ -130,6 +141,12 @@ public class SettingsFragment extends Fragment {
 
         ProfileEditorDialog.showEdit(requireContext(), profileManager, active,
                 saved -> updateActiveProfileName());
+    }
+
+    private void updateAboutHint() {
+        if (binding == null) return;
+        boolean available = UpdateChecker.state().updateAvailable;
+        binding.aboutUpdateHint.setVisibility(available ? View.VISIBLE : View.GONE);
     }
 
     private void setVersionText() {
