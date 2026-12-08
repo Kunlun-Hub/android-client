@@ -4,8 +4,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 
-import androidx.activity.result.ActivityResult;
-import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,27 +15,38 @@ public class CustomTabURLOpener implements URLOpener {
     private static final String TAG = "CustomTabURLOpener";
     private final AppCompatActivity context;
     private final ActivityResultLauncher<Intent> customTabLauncher;
+    private final OnLaunchFailure launchFailureCallback;
 
     /** Written from a Go thread, read from the main thread and vice versa. */
     private volatile boolean isOpened = false;
 
-    public interface OnCustomTabResult {
-        void onClosed();
+    public interface OnLaunchFailure {
+        void onLaunchFailed();
     }
 
-    public CustomTabURLOpener(AppCompatActivity activity,  OnCustomTabResult resultCallback) {
+    public CustomTabURLOpener(AppCompatActivity activity, OnLaunchFailure launchFailureCallback) {
         this.context = activity;
+        this.launchFailureCallback = launchFailureCallback;
 
         this.customTabLauncher = activity.registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), o -> {
                     isOpened = false;
-                    resultCallback.onClosed();
+                    // Returning from a Custom Tab is not an authentication
+                    // cancellation signal. On Android 16 this callback can run
+                    // before MainActivity.onNewIntent receives the OAuth URI,
+                    // so the flow now waits for the deep link or its timeout.
+                    Log.d(TAG, "Custom Tab returned; waiting for OAuth callback or flow timeout");
                 }
         );
     }
 
     public boolean isOpened() {
         return isOpened;
+    }
+
+    /** The OAuth deep link arrived, so the Custom Tab is no longer pending. */
+    public void onCallbackReceived() {
+        isOpened = false;
     }
 
     @Override
@@ -77,9 +86,7 @@ public class CustomTabURLOpener implements URLOpener {
             } catch (Exception e) {
                 Log.e(TAG, "Failed to launch CustomTab: " + e.getMessage());
                 isOpened = false;
-                if (context instanceof OnCustomTabResult) {
-                    ((OnCustomTabResult) context).onClosed();
-                }
+                launchFailureCallback.onLaunchFailed();
             }
         });
     }

@@ -61,6 +61,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+
+            <!--
+                OAuth redirect from the browser. The scheme is the application
+                id, which is what build-android-lib.sh bakes into the Go core's
+                redirect URI; ${applicationId} keeps the manifest and the core
+                aligned for private builds too.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="${applicationId}"
+                    android:host="oauth2"
+                    android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <!-- Persists the in-app language choice on API < 33 (AppCompat per-app locales). -->

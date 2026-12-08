@@ -8,11 +8,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.text.Html;
 import android.util.Log;
 import android.util.TypedValue;
@@ -111,6 +114,21 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     // unbound; the cancel is issued from onServiceConnected.
     private boolean pendingExtendCancel = false;
 
+    // OAuth callback received through the app's own URL scheme. The URI can
+    // arrive before the VPN service binding is ready, and on Android 16 the
+    // Custom Tab result can fire before onNewIntent, so the callback is kept
+    // here and delivered with retries instead of being treated as a cancel.
+    private String pendingAuthRedirect;
+    private int authRedirectDeliveryAttempts;
+    private static final int MAX_AUTH_REDIRECT_DELIVERY_ATTEMPTS = 40;
+    private static final long AUTH_REDIRECT_RETRY_DELAY_MS = 250L;
+    private static final String STATE_PENDING_AUTH_REDIRECT = "pendingAuthRedirect";
+    private static final String STATE_AUTH_REDIRECT_ATTEMPTS = "authRedirectDeliveryAttempts";
+    private static final String AUTH_DIAGNOSTICS_PREFS = "auth_callback_diagnostics";
+    private static final String AUTH_DIAGNOSTICS_STATUS = "status";
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable authRedirectRetry = this::deliverPendingAuthRedirect;
+
     // The MDM snapshot this screen was built from. The gating below is applied
     // in code and only goes one way, so a policy that changed under us is
     // answered by building the screen again rather than by unpicking it.
@@ -161,6 +179,8 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                 pendingExtendRequest = false;
                 extendSession();
             }
+
+            deliverPendingAuthRedirect();
         }
 
         @Override
@@ -177,6 +197,11 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         setSupportActionBar(binding.toolbar);
+
+        if (savedInstanceState != null) {
+            pendingAuthRedirect = savedInstanceState.getString(STATE_PENDING_AUTH_REDIRECT);
+            authRedirectDeliveryAttempts = savedInstanceState.getInt(STATE_AUTH_REDIRECT_ATTEMPTS, 0);
+        }
 
         applySystemBarIconContrast();
         applySystemBarInsets();
@@ -293,11 +318,13 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         });
 
         sshUrlOpener = new CustomTabURLOpener(this, () -> {
-            // Custom Tab closed; SSH device-code polling will time out if not completed.
+            // The Custom Tab could not be opened; device-code polling times out.
+            Log.w(LOGTAG, "Unable to open the browser for SSH login");
         });
 
         if (!useDeviceCodeFlow) {
             urlOpener = new CustomTabURLOpener(this, () -> {
+                Log.e(LOGTAG, "Unable to open the browser for interactive SSO");
                 if (isSSOFinishedWell) {
                     return;
                 }
@@ -386,6 +413,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         }
 
         handleSessionIntent(getIntent());
+        handleAuthRedirectIntent(getIntent());
 
         UpdateChecker.check(this);
     }
@@ -393,7 +421,9 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         handleSessionIntent(intent);
+        handleAuthRedirectIntent(intent);
     }
 
     // The persistent notification's "Extend session" action lands here; the
@@ -407,6 +437,89 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         } else {
             pendingExtendRequest = true;
         }
+    }
+
+    /**
+     * Handles the app's own OAuth redirect deep link. The Go core sends the
+     * redirect as {@code <applicationId>://oauth2/callback}, so the scheme is
+     * read from the installed package instead of being hardcoded. The URI is
+     * kept in {@link #pendingAuthRedirect} because on Android 16 it can reach
+     * the activity before the VPN service binding, and the Custom Tab result
+     * that used to mean "cancelled" may arrive first.
+     */
+    private void handleAuthRedirectIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return;
+        }
+        Uri callback = intent.getData();
+        if (callback == null
+                || !getPackageName().equals(callback.getScheme())
+                || !"oauth2".equals(callback.getHost())
+                || !"/callback".equals(callback.getPath())) {
+            Log.w(LOGTAG, "Ignoring unexpected authentication callback target");
+            return;
+        }
+
+        pendingAuthRedirect = callback.toString();
+        authRedirectDeliveryAttempts = 0;
+        // singleTask reuses this Activity. Clear the consumed deep link so an
+        // Activity recreation cannot submit the same authorization code twice.
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.setData(null);
+        if (urlOpener instanceof CustomTabURLOpener) {
+            ((CustomTabURLOpener) urlOpener).onCallbackReceived();
+        }
+        Log.i(LOGTAG, "Accepted OAuth callback intent");
+        recordAuthDiagnostic("accepted");
+        deliverPendingAuthRedirect();
+    }
+
+    private void deliverPendingAuthRedirect() {
+        if (pendingAuthRedirect == null) {
+            return;
+        }
+        if (mBinder == null) {
+            recordAuthDiagnostic("waiting_for_binder");
+            return;
+        }
+        try {
+            recordAuthDiagnostic("delivery_attempted");
+            mBinder.handleAuthRedirect(pendingAuthRedirect);
+            pendingAuthRedirect = null;
+            authRedirectDeliveryAttempts = 0;
+            mainHandler.removeCallbacks(authRedirectRetry);
+            Log.i(LOGTAG, "Delivered OAuth callback to active login flow");
+            recordAuthDiagnostic("delivered");
+        } catch (Exception e) {
+            authRedirectDeliveryAttempts++;
+            if (authRedirectDeliveryAttempts < MAX_AUTH_REDIRECT_DELIVERY_ATTEMPTS) {
+                Log.d(LOGTAG, "OAuth flow is not ready; retrying callback delivery (attempt "
+                        + authRedirectDeliveryAttempts + ")");
+                mainHandler.removeCallbacks(authRedirectRetry);
+                mainHandler.postDelayed(authRedirectRetry, AUTH_REDIRECT_RETRY_DELAY_MS);
+                recordAuthDiagnostic("retrying");
+            } else {
+                Log.e(LOGTAG, "Failed to deliver authentication callback after retries", e);
+                pendingAuthRedirect = null;
+                authRedirectDeliveryAttempts = 0;
+                recordAuthDiagnostic("failed");
+            }
+        }
+    }
+
+    /**
+     * Records the last callback step for the debug-only CI probe. The value is
+     * read through {@code run-as} from {@code auth_callback_diagnostics.xml},
+     * so release builds neither write it nor expose it.
+     */
+    private void recordAuthDiagnostic(String status) {
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            return;
+        }
+        getSharedPreferences(AUTH_DIAGNOSTICS_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(AUTH_DIAGNOSTICS_STATUS, status)
+                .apply();
     }
 
     @Override
@@ -469,6 +582,15 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         if (mdmPolicyReceiver != null) {
             unregisterReceiver(mdmPolicyReceiver);
             mdmPolicyReceiver = null;
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingAuthRedirect != null) {
+            outState.putString(STATE_PENDING_AUTH_REDIRECT, pendingAuthRedirect);
+            outState.putInt(STATE_AUTH_REDIRECT_ATTEMPTS, authRedirectDeliveryAttempts);
         }
     }
 
@@ -593,6 +715,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
 
     @Override
     protected  void onDestroy() {
+        mainHandler.removeCallbacks(authRedirectRetry);
         super.onDestroy();
 
         if (sshClientFactory != null) {
@@ -1099,11 +1222,10 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         return true;
     }
 
-    // The login urlOpener stops the engine when the SSO surface is dismissed
-    // without success, which also kills its pending PKCE wait. An extend must
-    // keep the tunnel up, so it cancels just the extend flow instead —
-    // otherwise the abandoned wait holds its loopback port and every later
-    // attempt fails to bind.
+    // A Custom Tab that cannot be opened is a real failure, so the flow is
+    // cancelled. A Custom Tab that simply returns is not: the OAuth callback
+    // can arrive after the activity result (Android 16), so only the deep link
+    // or the Go flow's own timeout ends the login.
     private URLOpener buildExtendURLOpener() {
         if (!useDeviceCodeFlow) {
             return new CustomTabURLOpener(this, this::cancelExtendSession);

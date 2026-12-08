@@ -182,6 +182,28 @@ if [ -n "$cloink_release_api_url" ]; then
   echo "Release API URL: $cloink_release_api_url"
 fi
 
+# The pinned Android core hardcodes the OAuth redirect in a const. Rewrite it
+# to the configured application id for this bind so a private build's browser
+# callback scheme matches the manifest's ${applicationId}. The file is put
+# back after the bind, leaving the submodule pin untouched.
+cloink_sso_redirect="$cloink_application_id://oauth2/callback"
+login_go="client/android/login.go"
+if ! grep -q '^const androidSSORedirectURL = ' "$login_go"; then
+  echo "error: expected androidSSORedirectURL in $login_go; the core has changed" >&2
+  exit 1
+fi
+login_go_backup="$(mktemp)"
+cp "$login_go" "$login_go_backup"
+restore_login_go() {
+  cp "$login_go_backup" "$login_go"
+  rm -f "$login_go_backup" "$login_go.tmp"
+}
+trap restore_login_go EXIT
+sed "s#^const androidSSORedirectURL = .*#const androidSSORedirectURL = \"$cloink_sso_redirect\"#" \
+  "$login_go" > "$login_go.tmp"
+mv "$login_go.tmp" "$login_go"
+echo "SSO redirect: $cloink_sso_redirect"
+
 ensure_ndk
 
 # gomobile bind builds in a temporary module that lacks the toolchain directive
@@ -210,5 +232,8 @@ CGO_ENABLED=0 gomobile bind \
   -javapkg=io.netbird.gomobile \
   -ldflags="$ldflags" \
   "$(pwd)/client/android"
+
+restore_login_go
+trap - EXIT
 
 cd - > /dev/null

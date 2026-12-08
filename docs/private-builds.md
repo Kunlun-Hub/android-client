@@ -84,9 +84,11 @@ CLOINK_RELEASE_API_URL=https://vpn.other.example/api/version-releases/public \
 
 对应关系：
 
-- `CLOINK_APPLICATION_ID` → WireGuard 套接字目录 `/data/data/<applicationId>/cache/wireguard`。
+- `CLOINK_APPLICATION_ID` → WireGuard 套接字目录 `/data/data/<applicationId>/cache/wireguard`，以及 OAuth 回调 scheme `<applicationId>://oauth2/callback`。
 - `CLOINK_SERVER_URL` → `profilemanager.DefaultManagementURL` / `DefaultAdminURL`。
 - `CLOINK_RELEASE_API_URL` → `version.DefaultReleaseAPIURL`。
+
+OAuth 回调的 scheme 在固定版本的 Go 核心里是一个常量。`build-android-lib.sh` 会在 `gomobile bind` 前按本次 `applicationId` 改写 `client/android/login.go` 的 `androidSSORedirectURL`，绑定完成后恢复子模块文件（不改变子模块 pin）；应用 Manifest 使用 `${applicationId}` 注册同一个 scheme。因此**自定义 applicationId 时也必须用相同参数重建 AAR**，否则浏览器回调地址与应用注册的 scheme 不一致。
 
 因此为其他部署出包时，**先**用相同参数重建 AAR，**再**用相同参数执行 Gradle：
 

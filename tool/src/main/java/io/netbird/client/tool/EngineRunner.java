@@ -134,6 +134,15 @@ class EngineRunner {
         runClient(null, false);
     }
 
+    /**
+     * Hands an OAuth redirect URI to the active Go PKCE flow. The core
+     * validates the redirect target, state and authorization code, so an
+     * unexpected or repeated callback is rejected there.
+     */
+    public void handleAuthRedirect(String callbackURL) throws Exception {
+        goClient.handleAuthRedirect(callbackURL);
+    }
+
     private synchronized void runClient(@Nullable URLOpener urlOpener, boolean isAndroidTV) {
         Log.d(LOGTAG, "run engine");
         if (engineIsRunning) {
