@@ -25,6 +25,10 @@ on:
         description: 'Base64 of the Ed25519 SubjectPublicKeyInfo DER that verifies the release manifest (public data, not a secret). Leave empty to use the core default.'
         required: false
         default: ''
+      version_code:
+        description: 'Override the Android versionCode (must exceed previously published builds). Leave empty to use run_number + 41.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -95,9 +99,20 @@ jobs:
       # reached the Play Store has to be repeated as a new run.
       - name: Compute version code
         id: version_code
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
         run: |
-          version_code=$((${{ github.run_number }} + 41))
-          echo "Run number: ${{ github.run_number }} -> version_code=$version_code"
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            if ! [[ "$INPUT_VERSION_CODE" =~ ^[0-9]+$ ]]; then
+              echo "Invalid version_code: $INPUT_VERSION_CODE" >&2
+              exit 1
+            fi
+            version_code="$INPUT_VERSION_CODE"
+            echo "Version code override: $version_code"
+          else
+            version_code=$((${{ github.run_number }} + 41))
+            echo "Run number: ${{ github.run_number }} -> version_code=$version_code"
+          fi
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
       # Firebase is optional for Cloink builds. The file only enables the
